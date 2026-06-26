@@ -42,6 +42,7 @@ import java.util.*
 @Composable
 fun AnimatedMessageItem(
     message: MessageEntity,
+    animate: Boolean = true,
     isMine: Boolean,
     senderName: String?,
     showAvatar: Boolean,
@@ -95,25 +96,33 @@ fun AnimatedMessageItem(
         return
     }
 
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { visible = true }
+    if (animate) {
+        var visible by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { visible = true }
 
-    AnimatedVisibility(
-        visible = visible,
-        enter = slideInHorizontally(
-            initialOffsetX = { if (isMine) it / 4 else -it / 4 },
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessLow
+        AnimatedVisibility(
+            visible = visible,
+            enter = slideInHorizontally(
+                initialOffsetX = { if (isMine) it / 4 else -it / 4 },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            ) + scaleIn(
+                initialScale = 0.95f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            ) + fadeIn(animationSpec = tween(300)),
+        ) {
+            MessageBubble(
+                message, isMine, senderName, showAvatar, avatarUrl, 
+                isSaved, localCollections, onSaveCollection, onJoinSession, 
+                onReportMessage, onProfileClick, onDeleteChat, isAiLoading, isFirstInGroup, isLastInGroup
             )
-        ) + scaleIn(
-            initialScale = 0.95f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessLow
-            )
-        ) + fadeIn(animationSpec = tween(300)),
-    ) {
+        }
+    } else {
         MessageBubble(
             message, isMine, senderName, showAvatar, avatarUrl, 
             isSaved, localCollections, onSaveCollection, onJoinSession, 

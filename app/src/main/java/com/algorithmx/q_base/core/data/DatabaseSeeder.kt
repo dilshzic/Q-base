@@ -36,15 +36,15 @@ class DatabaseSeeder @Inject constructor(
         val collectionDao = database.collectionDao()
         val questionDao = database.questionDao()
 
-        val seedApplied = dataStoreManager.isSeedAppliedV2Flow.first()
+        val seedApplied = dataStoreManager.isSeedAppliedV3Flow.first()
         val collectionCount = collectionDao.getStudyCollectionCount()
 
         if (seedApplied && collectionCount > 0) {
-            Log.d("DatabaseSeeder", "Seed V2 already applied and data exists. Skipping.")
+            Log.d("DatabaseSeeder", "Seed V3 already applied and data exists. Skipping.")
             return@withContext
         }
 
-        Log.d("DatabaseSeeder", "Seeding database from assets (seedAppliedV2=$seedApplied, count=$collectionCount)...")
+        Log.d("DatabaseSeeder", "Seeding database from assets (seedAppliedV3=$seedApplied, count=$collectionCount)...")
 
         val tempDbFile = File(context.cacheDir, "seed_temp.db")
         try {
@@ -69,6 +69,8 @@ class DatabaseSeeder @Inject constructor(
                     database.openHelper.writableDatabase.execSQL("DELETE FROM StudyCollections")
 
                     val batchSize = 500
+                    val questionTypeMap = mutableMapOf<String, String>()
+                    val questionOptionsMap = mutableMapOf<String, MutableList<String>>()
 
                     // --- Step 1: Seed raw Questions ---
                     sqliteDb.rawQuery("SELECT * FROM Questions", null).use { cursor ->
@@ -81,12 +83,16 @@ class DatabaseSeeder @Inject constructor(
 
                         val batch = mutableListOf<Question>()
                         while (cursor.moveToNext()) {
+                            val qId = cursor.getString(idIdx)
+                            val qType = getColumnString(cursor, qtIdx) ?: "SBA"
+                            questionTypeMap[qId] = qType
+
                             batch.add(Question(
-                                questionId = cursor.getString(idIdx),
+                                questionId = qId,
                                 collection = getColumnString(cursor, mcIdx),
                                 category = getColumnString(cursor, catIdx),
                                 tags = getColumnString(cursor, tagIdx),
-                                questionType = getColumnString(cursor, qtIdx),
+                                questionType = qType,
                                 stem = cursor.getString(stemIdx),
                                 isPinned = false
                             ))
@@ -113,9 +119,14 @@ class DatabaseSeeder @Inject constructor(
 
                         val batch = mutableListOf<QuestionOption>()
                         while (cursor.moveToNext()) {
+                            val qId = cursor.getString(idIdx)
+                            val letter = cursor.getString(letIdx)
+                            
+                            questionOptionsMap.getOrPut(qId) { mutableListOf() }.add(letter)
+
                             batch.add(QuestionOption(
-                                questionId = cursor.getString(idIdx),
-                                optionLetter = cursor.getString(letIdx),
+                                questionId = qId,
+                                optionLetter = letter,
                                 optionText = cursor.getString(txtIdx),
                                 optionExplanation = getColumnString(cursor, expIdx)
                             ))
@@ -136,9 +147,28 @@ class DatabaseSeeder @Inject constructor(
 
                         val batch = mutableListOf<Answer>()
                         while (cursor.moveToNext()) {
+                            val qId = cursor.getString(idIdx)
+                            var ansStr = cursor.getString(ansIdx)
+                            val qType = questionTypeMap[qId]?.uppercase() ?: "SBA"
+
+                            // Convert MTF "T,F,T,F,T" format to "A,C,E" format if detected
+                            if (qType in listOf("MTF", "MCQ", "T/F", "MCQ1")) {
+                                val tokens = ansStr.split(",").map { it.trim().uppercase() }
+                                val options = questionOptionsMap[qId]
+                                if (options != null && tokens.all { it == "T" || it == "F" } && tokens.size == options.size) {
+                                    val trueLetters = mutableListOf<String>()
+                                    tokens.forEachIndexed { index, token ->
+                                        if (token == "T") {
+                                            trueLetters.add(options[index])
+                                        }
+                                    }
+                                    ansStr = trueLetters.joinToString(",")
+                                }
+                            }
+
                             batch.add(Answer(
-                                questionId = cursor.getString(idIdx),
-                                correctAnswerString = cursor.getString(ansIdx),
+                                questionId = qId,
+                                correctAnswerString = ansStr,
                                 generalExplanation = cursor.getString(genIdx),
                                 references = getColumnString(cursor, refIdx)
                             ))
@@ -217,7 +247,7 @@ class DatabaseSeeder @Inject constructor(
                         if (batch.isNotEmpty()) collectionDao.insertCrossRefs(batch)
                     }
                     
-                    dataStoreManager.markSeedV2AsApplied()
+                    dataStoreManager.markSeedV3AsApplied()
                 }
                 Log.d("DatabaseSeeder", "Seeding completed successfully.")
             } finally {

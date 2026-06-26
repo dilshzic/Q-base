@@ -55,18 +55,20 @@ fun MessageSyncRepository.observeAllIncomingMessages(notificationHelper: Notific
 
                     if (isEncrypted) {
                         val uid = currentUserId
-                        if (uid != null) {
-                            wrappedKey = wrappedKeyMap[uid]
-                            if (wrappedKey != null) {
-                                val unwrapResult = cryptoManager.decryptSessionKey(wrappedKey)
-                                if (unwrapResult.isSuccess) {
-                                    val sessionKeyHandle = Base64.encodeToString(unwrapResult.getOrThrow(), Base64.NO_WRAP)
-                                    val decryptResult = cryptoManager.decryptWithSessionKey(payloadVal, sessionKeyHandle)
-                                    if (decryptResult.isSuccess) {
-                                        payload = decryptResult.getOrNull() ?: ""
-                                        decryptionStatus = "SUCCESS"
-                                    }
-                                }
+                        wrappedKey = uid?.let { wrappedKeyMap[it] }
+                        
+                        if (wrappedKey == null) {
+                            // User was not a participant when this message was sent
+                            return@launch
+                        }
+
+                        val unwrapResult = cryptoManager.decryptSessionKey(wrappedKey)
+                        if (unwrapResult.isSuccess) {
+                            val sessionKeyHandle = Base64.encodeToString(unwrapResult.getOrThrow(), Base64.NO_WRAP)
+                            val decryptResult = cryptoManager.decryptWithSessionKey(payloadVal, sessionKeyHandle)
+                            if (decryptResult.isSuccess) {
+                                payload = decryptResult.getOrNull() ?: ""
+                                decryptionStatus = "SUCCESS"
                             }
                         }
                     }
@@ -239,18 +241,20 @@ suspend fun MessageSyncRepository.fetchAndSyncMessages(chatId: String) {
 
             if (isEncrypted) {
                 val uid = currentUserId
-                if (uid != null) {
-                    wrappedKey = wrappedKeyMap[uid]
-                    if (wrappedKey != null) {
-                        val unwrapResult = cryptoManager.decryptSessionKey(wrappedKey)
-                        if (unwrapResult.isSuccess) {
-                            val sessionKeyHandle = Base64.encodeToString(unwrapResult.getOrThrow(), Base64.NO_WRAP)
-                            val decryptResult = cryptoManager.decryptWithSessionKey(payloadVal, sessionKeyHandle)
-                            if (decryptResult.isSuccess) {
-                                payload = decryptResult.getOrNull() ?: ""
-                                decryptionStatus = "SUCCESS"
-                            }
-                        }
+                wrappedKey = uid?.let { wrappedKeyMap[it] }
+                
+                if (wrappedKey == null) {
+                    // User was not a participant when this message was sent
+                    continue
+                }
+
+                val unwrapResult = cryptoManager.decryptSessionKey(wrappedKey)
+                if (unwrapResult.isSuccess) {
+                    val sessionKeyHandle = Base64.encodeToString(unwrapResult.getOrThrow(), Base64.NO_WRAP)
+                    val decryptResult = cryptoManager.decryptWithSessionKey(payloadVal, sessionKeyHandle)
+                    if (decryptResult.isSuccess) {
+                        payload = decryptResult.getOrNull() ?: ""
+                        decryptionStatus = "SUCCESS"
                     }
                 }
             }

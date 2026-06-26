@@ -94,8 +94,18 @@ fun ChatViewModel.shareCollection(chatId: String, collectionId: String) {
         val chat = chatLocalDataSource.getChatById(chatId) ?: return@launch
         _isSharing.value = true
         try {
-            val collection = collectionDao.getStudyCollectionByIdOnce(collectionId) ?: throw Exception("Collection not found")
+            var activeCollectionId = collectionId
+            val originalCollection = collectionDao.getStudyCollectionByIdOnce(activeCollectionId) ?: throw Exception("Collection not found")
             
+            // DUPLICATION LOGIC: If already shared with ANOTHER group, make a copy first
+            // This ensures live E2EE updates and reports are correctly routed per group.
+            if (chat.isGroup && originalCollection.sharedWithGroupId != null && originalCollection.sharedWithGroupId != chatId) {
+                _actionFeedback.emit("Creating independent copy for '${chat.chatName ?: "Group"}'...")
+                activeCollectionId = syncRepository.duplicateCollection(activeCollectionId)
+            }
+
+            val collection = collectionDao.getStudyCollectionByIdOnce(activeCollectionId) ?: throw Exception("Collection copy failed")
+
             // RESTRICTION: Non-sharable if admin-only and user is not admin
             if (collection.isAdminOnly) {
                 if (!chat.isAdmin(currentUserId)) {
@@ -105,7 +115,7 @@ fun ChatViewModel.shareCollection(chatId: String, collectionId: String) {
                 }
             }
 
-            val zipFile = mockExporter.exportCollection(collectionId) ?: throw Exception("Failed to export collection")
+            val zipFile = mockExporter.exportCollection(activeCollectionId) ?: throw Exception("Failed to export collection")
             
             val (downloadUrl, symmetricKey) = syncRepository.uploadQuestionBankZip(zipFile)
             val updatedAt = collection.updatedAt
@@ -113,7 +123,7 @@ fun ChatViewModel.shareCollection(chatId: String, collectionId: String) {
             if (chat.isGroup) {
                 // DIFFERENT MECHANISM FOR GROUPS: Persistent Library
                 val metadata = hashMapOf(
-                    "collectionId" to collectionId,
+                    "collectionId" to activeCollectionId,
                     "name" to collection.name,
                     "description" to (collection.description ?: ""),
                     "downloadUrl" to downloadUrl,
@@ -124,16 +134,16 @@ fun ChatViewModel.shareCollection(chatId: String, collectionId: String) {
                     "isAdminOnly" to collection.isAdminOnly
                 )
                 syncRepository.shareCollectionToGroup(chatId, metadata)
-                sendMessage(chatId, "$downloadUrl|E2EE_KEY|$symmetricKey|UPDATED_AT|$updatedAt|COLLECTION_ID|$collectionId|ADMIN_ONLY|${collection.isAdminOnly}|GROUP_ID|$chatId|NAME|${collection.name}", type = "FILE_TRANSFER")
+                sendMessage(chatId, "$downloadUrl|E2EE_KEY|$symmetricKey|UPDATED_AT|$updatedAt|COLLECTION_ID|$activeCollectionId|ADMIN_ONLY|${collection.isAdminOnly}|GROUP_ID|$chatId|NAME|${collection.name}", type = "FILE_TRANSFER")
             } else {
                 // P2P: Message-based (Ephemeral)
-                sendMessage(chatId, "$downloadUrl|E2EE_KEY|$symmetricKey|UPDATED_AT|$updatedAt|COLLECTION_ID|$collectionId|ADMIN_ONLY|${collection.isAdminOnly}", type = "FILE_TRANSFER")
+                sendMessage(chatId, "$downloadUrl|E2EE_KEY|$symmetricKey|UPDATED_AT|$updatedAt|COLLECTION_ID|$activeCollectionId|ADMIN_ONLY|${collection.isAdminOnly}", type = "FILE_TRANSFER")
             }
             
             mockExporter.cleanup(zipFile)
             
             if (chat.isGroup) {
-                collectionDao.updateCollectionSharingStatus(collectionId, true, chatId)
+                collectionDao.updateCollectionSharingStatus(activeCollectionId, true, chatId)
             }
             
             _actionFeedback.emit("Collection shared successfully")

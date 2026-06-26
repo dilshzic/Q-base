@@ -249,6 +249,8 @@ fun ChatDetailScreen(
                     }
                 }
  
+                val screenEnterTime = remember { System.currentTimeMillis() }
+
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
@@ -279,6 +281,7 @@ fun ChatDetailScreen(
                                 Box(modifier = Modifier.animateItem()) {
                                     AnimatedMessageItem(
                                         message = message,
+                                        animate = message.timestamp > screenEnterTime,
                                         isMine = isMine,
                                         senderName = if (showSenderName) state.participants[message.senderId]?.displayName else null,
                                         showAvatar = showAvatar,

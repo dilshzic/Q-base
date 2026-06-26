@@ -71,29 +71,27 @@ fun MessageSyncRepository.observeAndSyncMessages(chatId: String): Flow<MessageEn
 
                     if (isEncrypted) {
                         val currentUid = currentUserId
-                        if (currentUid == null) {
-                            decryptionStatus = "FAILED"
-                        } else {
-                            wrappedKey = wrappedKeyMap[currentUid]
-                            if (wrappedKey == null) {
-                                decryptionStatus = "FAILED"
+                        wrappedKey = currentUid?.let { wrappedKeyMap[it] }
+
+                        if (wrappedKey == null) {
+                            // User was not a participant when this message was sent
+                            continue
+                        }
+
+                        val unwrapResult = cryptoManager.decryptSessionKey(wrappedKey)
+                        if (unwrapResult.isSuccess) {
+                            val sessionKeyHandle = Base64.encodeToString(unwrapResult.getOrThrow(), Base64.NO_WRAP)
+                            val decryptResult = cryptoManager.decryptWithSessionKey(payloadVal, sessionKeyHandle)
+                            if (decryptResult.isSuccess) {
+                                payload = decryptResult.getOrNull() ?: ""
+                                decryptionStatus = "SUCCESS"
                             } else {
-                                val unwrapResult = cryptoManager.decryptSessionKey(wrappedKey)
-                                if (unwrapResult.isSuccess) {
-                                    val sessionKeyHandle = Base64.encodeToString(unwrapResult.getOrThrow(), Base64.NO_WRAP)
-                                    val decryptResult = cryptoManager.decryptWithSessionKey(payloadVal, sessionKeyHandle)
-                                    if (decryptResult.isSuccess) {
-                                        payload = decryptResult.getOrNull() ?: ""
-                                        decryptionStatus = "SUCCESS"
-                                    } else {
-                                        decryptionStatus = "DECRYPTION_ERROR"
-                                        payload = "[Message locked: Decryption key lost. Set up Secure Backup to prevent this.]"
-                                    }
-                                } else {
-                                    decryptionStatus = "DECRYPTION_ERROR"
-                                    payload = "[Message locked: Decryption key lost. Set up Secure Backup to prevent this.]"
-                                }
+                                decryptionStatus = "DECRYPTION_ERROR"
+                                payload = "[Message locked: Decryption key lost. Set up Secure Backup to prevent this.]"
                             }
+                        } else {
+                            decryptionStatus = "DECRYPTION_ERROR"
+                            payload = "[Message locked: Decryption key lost. Set up Secure Backup to prevent this.]"
                         }
                     }
 
@@ -130,8 +128,7 @@ fun MessageSyncRepository.observeAndSyncMessages(chatId: String): Flow<MessageEn
                         }
 
                         if (type == "FILE_TRANSFER" && decryptionStatus == "SUCCESS") {
-                            val isGroup = chatLocalDataSource.getChatById(chatId)?.isGroup == true
-                            if (isGroup && payload.contains("|E2EE_KEY|")) {
+                            if (payload.contains("|E2EE_KEY|") && payload.contains("|GROUP_ID|")) {
                                 val parts = payload.split("|E2EE_KEY|")
                                 if (parts.size >= 2) {
                                     val url = parts[0]
@@ -217,29 +214,27 @@ fun MessageSyncRepository.observeAndSyncMessages(chatId: String): Flow<MessageEn
 
                         if (isEncrypted) {
                             val currentUid = currentUserId
-                            if (currentUid == null) {
-                                decryptionStatus = "FAILED"
-                            } else {
-                                wrappedKey = wrappedKeyMap[currentUid]
-                                if (wrappedKey == null) {
-                                    decryptionStatus = "FAILED"
+                            wrappedKey = currentUid?.let { wrappedKeyMap[it] }
+
+                            if (wrappedKey == null) {
+                                // User was not a participant when this message was sent
+                                return@launch
+                            }
+
+                            val unwrapResult = cryptoManager.decryptSessionKey(wrappedKey)
+                            if (unwrapResult.isSuccess) {
+                                val sessionKeyHandle = Base64.encodeToString(unwrapResult.getOrThrow(), Base64.NO_WRAP)
+                                val decryptResult = cryptoManager.decryptWithSessionKey(payloadVal, sessionKeyHandle)
+                                if (decryptResult.isSuccess) {
+                                    payload = decryptResult.getOrNull() ?: ""
+                                    decryptionStatus = "SUCCESS"
                                 } else {
-                                    val unwrapResult = cryptoManager.decryptSessionKey(wrappedKey)
-                                    if (unwrapResult.isSuccess) {
-                                        val sessionKeyHandle = Base64.encodeToString(unwrapResult.getOrThrow(), Base64.NO_WRAP)
-                                        val decryptResult = cryptoManager.decryptWithSessionKey(payloadVal, sessionKeyHandle)
-                                        if (decryptResult.isSuccess) {
-                                            payload = decryptResult.getOrNull() ?: ""
-                                            decryptionStatus = "SUCCESS"
-                                        } else {
-                                            decryptionStatus = "DECRYPTION_ERROR"
-                                            payload = "[Message locked: Decryption key lost. Set up Secure Backup to prevent this.]"
-                                        }
-                                    } else {
-                                        decryptionStatus = "DECRYPTION_ERROR"
-                                        payload = "[Message locked: Decryption key lost. Set up Secure Backup to prevent this.]"
-                                    }
+                                    decryptionStatus = "DECRYPTION_ERROR"
+                                    payload = "[Message locked: Decryption key lost. Set up Secure Backup to prevent this.]"
                                 }
+                            } else {
+                                decryptionStatus = "DECRYPTION_ERROR"
+                                payload = "[Message locked: Decryption key lost. Set up Secure Backup to prevent this.]"
                             }
                         }
 
@@ -276,8 +271,7 @@ fun MessageSyncRepository.observeAndSyncMessages(chatId: String): Flow<MessageEn
                             }
 
                             if (type == "FILE_TRANSFER" && decryptionStatus == "SUCCESS") {
-                                val isGroup = chatLocalDataSource.getChatById(chatId)?.isGroup == true
-                                if (isGroup && payload.contains("|E2EE_KEY|")) {
+                                if (payload.contains("|E2EE_KEY|") && payload.contains("|GROUP_ID|")) {
                                     val parts = payload.split("|E2EE_KEY|")
                                     if (parts.size >= 2) {
                                         val url = parts[0]

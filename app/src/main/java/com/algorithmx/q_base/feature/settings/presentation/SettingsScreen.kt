@@ -136,7 +136,7 @@ fun SettingsContent(
 
             item {
                 SettingsSection(title = "AI ENGINE") {
-                    val displayModelName = if (config.modelName.contains("gemini-3.1-flash-lite", ignoreCase = true)) "Gemini 3.1 Flash Lite" else config.modelName
+                    val displayModelName = if (config.modelName.contains("gemini-2.5-flash", ignoreCase = true)) "Gemini 2.5 Flash" else config.modelName
                     SettingsCard(
                         title = "AI Brain Manager",
                         subtitle = "Configure ${config.provider.name} ($displayModelName)",

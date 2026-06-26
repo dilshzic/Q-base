@@ -236,4 +236,8 @@ class SyncRepository @Inject constructor(
     suspend fun deleteSharedCollectionFromGroup(chatId: String, collectionId: String) {
         collectionSyncRepository.deleteSharedCollectionFromGroup(chatId, collectionId)
     }
+
+    suspend fun duplicateCollection(collectionId: String): String {
+        return collectionSyncRepository.duplicateCollection(collectionId)
+    }
 }

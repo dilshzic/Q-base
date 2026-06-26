@@ -85,6 +85,8 @@ fun AiChatBottomSheet(
                 }
             }
 
+            val sheetOpenTime = remember { System.currentTimeMillis() }
+
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -99,23 +101,26 @@ fun AiChatBottomSheet(
                     val isFirst = prev == null || prev.senderId != message.senderId
                     val isLast = next == null || next.senderId != message.senderId
 
-                    AnimatedMessageItem(
-                        message = message,
-                        isMine = isMine,
-                        senderName = null,
-                        showAvatar = !isMine && isLast,
-                        avatarUrl = null,
-                        isSaved = false,
-                        localCollections = emptyList(),
-                        onSaveCollection = {},
-                        onJoinSession = {},
-                        onReportMessage = {},
-                        onProfileClick = {},
-                        onDeleteChat = {},
-                        isAiLoading = isAiLoading && !isMine && index == messages.size - 1,
-                        isFirstInGroup = isFirst,
-                        isLastInGroup = isLast
-                    )
+                    Box(modifier = Modifier.animateItem()) {
+                        AnimatedMessageItem(
+                            message = message,
+                            animate = message.timestamp > sheetOpenTime,
+                            isMine = isMine,
+                            senderName = null,
+                            showAvatar = !isMine && isLast,
+                            avatarUrl = null,
+                            isSaved = false,
+                            localCollections = emptyList(),
+                            onSaveCollection = {},
+                            onJoinSession = {},
+                            onReportMessage = {},
+                            onProfileClick = {},
+                            onDeleteChat = {},
+                            isAiLoading = isAiLoading && !isMine && index == messages.size - 1,
+                            isFirstInGroup = isFirst,
+                            isLastInGroup = isLast
+                        )
+                    }
                 }
             }
 

@@ -85,20 +85,52 @@ fun CollectionSyncRepository.observeIncomingRequests(): Flow<List<SyncRequest>> 
 
 suspend fun CollectionSyncRepository.requestCollectionAccess(chatId: String, collectionId: String) {
     val userId = currentUserId ?: throw IllegalStateException("User not authenticated")
-    val requestId = "${userId}_$collectionId"
-
+    val queries = listOf(
+        CoreQuery("collectionId", CoreQueryOperator.EQUAL, collectionId),
+        CoreQuery("requesterId", CoreQueryOperator.EQUAL, userId)
+    )
+    
     // Resolve requester display name
     val requesterName = userDao.getUserById(userId)?.displayName ?: "Unknown"
 
     // Resolve collection name from shared_collections
     val collectionName = try {
-        val queries = listOf(
+        val collQueries = listOf(
             CoreQuery("chatId", CoreQueryOperator.EQUAL, chatId),
             CoreQuery("collectionId", CoreQueryOperator.EQUAL, collectionId)
         )
-        val docs = databases.queryDocuments("shared_collections", queries).getOrNull() ?: emptyList()
+        val docs = databases.queryDocuments("shared_collections", collQueries).getOrNull() ?: emptyList()
         docs.firstOrNull()?.get("name") as? String ?: "Collection"
     } catch (_: Exception) { "Collection" }
+
+    val existingDocs = try {
+        databases.queryDocuments("access_requests", queries).getOrNull() ?: emptyList()
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    if (existingDocs.isNotEmpty()) {
+        val existing = existingDocs.first()
+        val existingStatus = existing["status"] as? String
+        val docId = existing["\$id"] as String
+        if (existingStatus == "DENIED") {
+            databases.updateDocument(
+                collectionId = "access_requests",
+                documentId = docId,
+                data = mapOf(
+                    "status" to "PENDING",
+                    "requesterName" to requesterName,
+                    "collectionName" to collectionName,
+                    "timestamp" to System.currentTimeMillis()
+                )
+            ).getOrThrow()
+            return
+        } else if (existingStatus == "PENDING") {
+            throw IllegalStateException("Access request already pending")
+        } else {
+            throw IllegalStateException("Access already granted for this collection")
+        }
+    }
 
     val requestData = mapOf(
         "chatId" to chatId,
@@ -111,40 +143,15 @@ suspend fun CollectionSyncRepository.requestCollectionAccess(chatId: String, col
     )
 
     try {
+        val newRequestId = java.util.UUID.randomUUID().toString()
         databases.createDocument(
             collectionId = "access_requests",
-            documentId = requestId,
+            documentId = newRequestId,
             data = requestData
         )
     } catch (e: Exception) {
-        // Handle duplicate: if the document already exists, check if it was denied and re-submit
-        try {
-            val existing = databases.getDocument("access_requests", requestId).getOrNull()
-            val existingStatus = existing?.get("status") as? String
-            if (existingStatus == "DENIED") {
-                // Re-submit the denied request as PENDING
-                databases.updateDocument(
-                    collectionId = "access_requests",
-                    documentId = requestId,
-                    data = mapOf(
-                        "status" to "PENDING",
-                        "requesterName" to requesterName,
-                        "collectionName" to collectionName,
-                        "timestamp" to System.currentTimeMillis()
-                    )
-                ).getOrThrow()
-            } else if (existingStatus == "PENDING") {
-                throw IllegalStateException("Access request already pending")
-            } else {
-                // Already approved or unknown status
-                throw IllegalStateException("Access already granted for this collection")
-            }
-        } catch (innerEx: IllegalStateException) {
-            throw innerEx
-        } catch (innerEx: Exception) {
-            Log.e("CollectionSyncRepository", "Failed to handle duplicate access request", innerEx)
-            throw IllegalStateException("Failed to send access request")
-        }
+        Log.e("CollectionSyncRepository", "Failed to send access request", e)
+        throw IllegalStateException("Failed to send access request")
     }
 }
 
@@ -245,7 +252,14 @@ suspend fun CollectionSyncRepository.grantCollectionAccess(chatId: String, colle
         ).getOrThrow()
 
         // 6. Finally, approve the access request document
-        val requestId = "${requesterId}_$collectionId"
+        val requestQueries = listOf(
+            CoreQuery("collectionId", CoreQueryOperator.EQUAL, collectionId),
+            CoreQuery("requesterId", CoreQueryOperator.EQUAL, requesterId)
+        )
+        val requestDocs = databases.queryDocuments("access_requests", requestQueries).getOrNull() ?: emptyList()
+        val requestDoc = requestDocs.firstOrNull() ?: throw IllegalStateException("Access request not found")
+        val requestId = requestDoc["\$id"] as String
+        
         databases.updateDocument(
             collectionId = "access_requests",
             documentId = requestId,
@@ -261,7 +275,14 @@ suspend fun CollectionSyncRepository.grantCollectionAccess(chatId: String, colle
 
 suspend fun CollectionSyncRepository.denyCollectionAccess(chatId: String, collectionId: String, requesterId: String) {
     try {
-        val requestId = "${requesterId}_$collectionId"
+        val queries = listOf(
+            CoreQuery("collectionId", CoreQueryOperator.EQUAL, collectionId),
+            CoreQuery("requesterId", CoreQueryOperator.EQUAL, requesterId)
+        )
+        val docs = databases.queryDocuments("access_requests", queries).getOrNull() ?: emptyList()
+        val doc = docs.firstOrNull() ?: throw IllegalStateException("Access request not found")
+        val requestId = doc["\$id"] as String
+        
         databases.updateDocument(
             collectionId = "access_requests",
             documentId = requestId,
