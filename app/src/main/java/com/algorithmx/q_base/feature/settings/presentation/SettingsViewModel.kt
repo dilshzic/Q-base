@@ -35,7 +35,7 @@ class SettingsViewModel @Inject constructor(
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
-            StoredBrainConfig(BrainProvider.GEMINI, "gemini-2.5-flash", "", 0, 0)
+            StoredBrainConfig(BrainProvider.GEMINI, "gemini-3.1-flash-lite", "", 0, 0)
         )
 
     val dbSizeMb: StateFlow<Double> = dataStoreManager.brainConfigFlow.map {
