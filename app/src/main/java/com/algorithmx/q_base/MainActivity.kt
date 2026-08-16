@@ -5,7 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 // This is the correct package declaration
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val isSeeded = MutableStateFlow(false)
 
     private val requestPermissionLauncher = registerForActivityResult(
@@ -99,6 +99,13 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var universalQueueManager: com.algorithmx.q_base.sync.orchestration.UniversalQueueManager
 
+    @Inject
+    lateinit var configRepository: com.algorithmx.q_base.core.data.ConfigRepository
+
+    @Inject
+    lateinit var aiBrainManager: com.algorithmx.q_base.core.ai.brain.AiBrainManager
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -122,6 +129,38 @@ class MainActivity : ComponentActivity() {
                 android.util.Log.e("MainActivity", "Crypto pre-warm failed", e)
             }
         }
+
+        // --- TEMPORARY API TEST ---
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                android.util.Log.d("TEST_API", "=== STARTING NATIVE API TEST ===")
+                val geminiKey = configRepository.getGeminiKeyDirectly()
+                val groqKey = configRepository.getGroqKeyDirectly()
+                
+                android.util.Log.d("TEST_API", "Gemini Key Exists: ${geminiKey.isNotBlank()}")
+                if (geminiKey.isNotBlank()) android.util.Log.d("TEST_API", "Gemini Key Prefix: ${geminiKey.take(5)}...")
+                
+                android.util.Log.d("TEST_API", "Groq Key Exists: ${groqKey.isNotBlank()}")
+                if (groqKey.isNotBlank()) android.util.Log.d("TEST_API", "Groq Key Prefix: ${groqKey.take(5)}...")
+
+                if (geminiKey.isNotBlank()) {
+                    val geminiResult = aiBrainManager.askBrain(
+                        task = com.algorithmx.q_base.core.ai.brain.models.BrainTask.CHAT_BOT,
+                        prompt = "Please reply with exactly 'API_OK' and nothing else.",
+                        fallbackModelOverride = "gemini-1.5-flash-latest"
+                    )
+                    if (geminiResult.isSuccess) {
+                        android.util.Log.d("TEST_API", "GEMINI CONNECTION SUCCESS: ${geminiResult.getOrNull()}")
+                    } else {
+                        android.util.Log.d("TEST_API", "GEMINI CONNECTION FAILED: ${geminiResult.exceptionOrNull()?.message}")
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("TEST_API", "API TEST CRASHED", e)
+            }
+        }
+        // --- END TEMPORARY API TEST ---
+
 
         // Trigger session check when network is restored to re-verify backend readiness
         lifecycleScope.launch {
@@ -186,7 +225,8 @@ class MainActivity : ComponentActivity() {
         }
 
         lifecycleScope.launch {
-            databaseSeeder.seedDatabaseIfNeeded()
+            // SHELVED: Halt database seeding from assets
+            // databaseSeeder.seedDatabaseIfNeeded()
             isSeeded.value = true
         }
 
@@ -194,7 +234,7 @@ class MainActivity : ComponentActivity() {
             val brainConfig by dataStoreManager.brainConfigFlow.collectAsStateWithLifecycle(
                 initialValue = com.algorithmx.q_base.core.ai.brain.models.StoredBrainConfig(
                     provider = com.algorithmx.androidmodules.coreai.brain.models.BrainProvider.GEMINI,
-                    modelName = "gemini-3.1-flash-lite",
+                    modelName = "gemini-3.5-flash-lite",
                     systemInstruction = "",
                     totalRequests = 0,
                     totalTokens = 0,

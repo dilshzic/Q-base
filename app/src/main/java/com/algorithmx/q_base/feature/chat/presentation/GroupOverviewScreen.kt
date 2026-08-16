@@ -57,6 +57,7 @@ fun GroupOverviewScreen(
     var showLeaveDialog by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
+    var showClearHistoryDialog by remember { mutableStateOf(false) }
     
     val allUsers by viewModel.allUsers.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -134,7 +135,7 @@ fun GroupOverviewScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "${chat?.participantIds?.split(",")?.size ?: 0} Participants",
+                            text = "${chat?.participantIds?.split(",")?.filter { it.isNotBlank() }?.size ?: 0} Participants",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -150,13 +151,13 @@ fun GroupOverviewScreen(
                         .padding(24.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    val isAdmin = chat?.isAdmin(viewModel.currentUserId) == true
+                    val isCurrentUserAdmin = chat?.isAdmin(viewModel.currentUserId) == true
                     
                     ActionButton(
                         icon = Icons.Rounded.PersonAdd,
                         label = "Add",
                         onClick = { 
-                            if (isAdmin) showAddDialog = true 
+                            if (isCurrentUserAdmin) showAddDialog = true 
                             else coroutineScope.launch { snackbarHostState.showSnackbar("Only admins can add members") }
                         }
                     )
@@ -169,7 +170,7 @@ fun GroupOverviewScreen(
                         icon = Icons.Rounded.Edit,
                         label = "Edit",
                         onClick = { 
-                            if (isAdmin) {
+                            if (isCurrentUserAdmin) {
                                 showEditDialog = true
                             } else {
                                 coroutineScope.launch { snackbarHostState.showSnackbar("Only admins can edit group info") }
@@ -331,7 +332,7 @@ fun GroupOverviewScreen(
                         icon = Icons.Rounded.DeleteSweep,
                         title = "Clear Chat History",
                         subtitle = "Delete all messages in this group",
-                        onClick = { viewModel.clearChatMessages(chatId) }
+                        onClick = { showClearHistoryDialog = true }
                     )
                     SettingsItem(
                         icon = Icons.Rounded.Report,
@@ -390,6 +391,30 @@ fun GroupOverviewScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLeaveDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showClearHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryDialog = false },
+            title = { Text("Clear Chat History?") },
+            text = { Text("Are you sure you want to delete all messages in this chat? This action cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.clearChatMessages(chatId)
+                        showClearHistoryDialog = false
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Clear")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearHistoryDialog = false }) {
                     Text("Cancel")
                 }
             }

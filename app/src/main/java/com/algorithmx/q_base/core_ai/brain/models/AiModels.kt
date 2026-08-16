@@ -14,14 +14,14 @@ enum class BlockType {
 
 @Serializable
 data class AiGeneratedBlock(
-    val type: BlockType,
-    val content: String
+    val type: BlockType = BlockType.TEXT,
+    val content: String = ""
 )
 
 @Serializable
 data class AiGeneratedTab(
-    val tabName: String,
-    val blocks: List<AiGeneratedBlock>
+    val tabName: String = "",
+    val blocks: List<AiGeneratedBlock> = emptyList()
 )
 
 data class NoteContext(

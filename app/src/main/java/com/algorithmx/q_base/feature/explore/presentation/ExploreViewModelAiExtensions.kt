@@ -70,9 +70,8 @@ fun ExploreViewModel.saveAiResponseToQuestion(index: Int) {
     viewModelScope.launch {
         val currentAnswer = state.answer ?: Answer(
             questionId = state.question.questionId,
-            correctAnswerString = "A", // Default if missing
-            generalExplanation = aiExp,
-            references = ""
+            correctAnswerString = null,
+            generalExplanation = null
         )
         
         val updatedAnswer = currentAnswer.copy(generalExplanation = aiExp)

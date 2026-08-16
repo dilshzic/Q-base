@@ -15,6 +15,9 @@ import com.algorithmx.q_base.data.collections.QuestionOption
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import com.algorithmx.q_base.core.designsystem.theme.QbaseTheme
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.algorithmx.q_base.core.designsystem.components.question.pipeline.QuestionPipelineViewModel
+import com.algorithmx.q_base.core.designsystem.components.question.pipeline.UnifiedReferencesView
 
 @Composable
 fun QuestionViewer(
@@ -26,7 +29,6 @@ fun QuestionViewer(
     isAnswerRevealed: Boolean = false,
     correctAnswers: List<String> = emptyList(),
     explanation: String? = null,
-    references: String? = null,
     onCheckAnswer: (() -> Unit)? = null,
     onPinToggled: () -> Unit = {},
     onAddToSet: () -> Unit = {},
@@ -35,11 +37,18 @@ fun QuestionViewer(
     onCopy: () -> Unit = {},
     showHeader: Boolean = true,
     isEditable: Boolean = true,
+    onDatabaseUpdated: () -> Unit = {},
     onEditQuestion: (() -> Unit)? = null,
     onAskAi: (() -> Unit)? = null,
     onReport: (() -> Unit)? = null
 ) {
     val scrollState = rememberScrollState()
+
+    val pipelineViewModel: QuestionPipelineViewModel = hiltViewModel(key = question.questionId)
+    val linkedResourcesFlow = remember(question.questionId) {
+        pipelineViewModel.getLinkedResourcesFlow(question.questionId)
+    }
+    val linkedResources by linkedResourcesFlow.collectAsState(initial = emptyList())
 
     // Unified vertical layout for all screen sizes
     // Centered horizontally with a maximum width for readability on large displays
@@ -97,35 +106,15 @@ fun QuestionViewer(
                 isAnswerRevealed = isAnswerRevealed,
                 correctAnswers = correctAnswers,
                 explanation = explanation,
-                references = references,
+                linkedResources = linkedResources,
+                referencesContent = {
+                    if (linkedResources.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        UnifiedReferencesView(linkedResources = linkedResources)
+                    }
+                },
                 onCheckAnswer = onCheckAnswer
             )
-
-            if (onAskAi != null) {
-                Spacer(modifier = Modifier.height(24.dp))
-                FilledTonalButton(
-                    onClick = onAskAi,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                    ),
-                    contentPadding = PaddingValues(16.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Ask AI",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
 
             if (onCheckAnswer != null && !isAnswerRevealed) {
                 Spacer(modifier = Modifier.height(16.dp))
@@ -142,6 +131,15 @@ fun QuestionViewer(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+
+            if (isAnswerRevealed) {
+                Spacer(modifier = Modifier.height(24.dp))
+                QuestionPipelineSection(
+                    question = question,
+                    onAskAi = onAskAi,
+                    onDatabaseUpdated = onDatabaseUpdated
+                )
             }
             
             // Extra padding at the bottom for better scrolling experience

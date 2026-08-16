@@ -54,6 +54,7 @@ fun AnimatedMessageItem(
     onReportMessage: () -> Unit,
     onProfileClick: (String) -> Unit,
     onDeleteChat: () -> Unit,
+    onConfirmUpdate: ((String) -> Unit)? = null,
     isAiLoading: Boolean = false,
     isFirstInGroup: Boolean = true,
     isLastInGroup: Boolean = true
@@ -119,14 +120,14 @@ fun AnimatedMessageItem(
             MessageBubble(
                 message, isMine, senderName, showAvatar, avatarUrl, 
                 isSaved, localCollections, onSaveCollection, onJoinSession, 
-                onReportMessage, onProfileClick, onDeleteChat, isAiLoading, isFirstInGroup, isLastInGroup
+                onReportMessage, onProfileClick, onDeleteChat, onConfirmUpdate, isAiLoading, isFirstInGroup, isLastInGroup
             )
         }
     } else {
         MessageBubble(
             message, isMine, senderName, showAvatar, avatarUrl, 
             isSaved, localCollections, onSaveCollection, onJoinSession, 
-            onReportMessage, onProfileClick, onDeleteChat, isAiLoading, isFirstInGroup, isLastInGroup
+            onReportMessage, onProfileClick, onDeleteChat, onConfirmUpdate, isAiLoading, isFirstInGroup, isLastInGroup
         )
     }
 }
@@ -145,6 +146,7 @@ fun MessageBubble(
     onReportMessage: () -> Unit,
     onProfileClick: (String) -> Unit,
     onDeleteChat: () -> Unit,
+    onConfirmUpdate: ((String) -> Unit)? = null,
     isAiLoading: Boolean = false,
     isFirstInGroup: Boolean = true,
     isLastInGroup: Boolean = true
@@ -216,7 +218,7 @@ fun MessageBubble(
                     modifier = Modifier.widthIn(max = 280.dp)
                 ) {
                     Column {
-                        MessageContent(message, isMine, isAi, isSaved, onSaveCollection, onJoinSession, localCollections, onReportMessage, onDeleteChat, clipboard, scope)
+                        MessageContent(message, isMine, isAi, isSaved, onSaveCollection, onJoinSession, localCollections, onReportMessage, onDeleteChat, onConfirmUpdate, clipboard, scope)
                         if (isLastInGroup) {
                             MessageTimestampAndStatus(timeString, isMine, message.status)
                         }
@@ -314,6 +316,7 @@ private fun MessageContent(
     localCollections: List<StudyCollection>,
     onReportMessage: () -> Unit,
     onDeleteChat: () -> Unit,
+    onConfirmUpdate: ((String) -> Unit)?,
     clipboard: ClipboardManager,
     scope: CoroutineScope
 ) {
@@ -324,6 +327,7 @@ private fun MessageContent(
                 "COLLECTION", "SHARED_COLLECTION" -> CollectionBubbleContent(message.payload, isSaved, onSaveCollection, isMine)
                 "SHARED_SESSION", "SESSION_INVITE" -> SessionBubbleContent(message.payload, onJoinSession, isMine)
                 "FILE_TRANSFER" -> FileTransferBubbleContent(message.payload, localCollections, onSaveCollection, isMine)
+                "ANSWER_UPDATE_PROPOSAL" -> AnswerUpdateProposalContent(message.payload, onConfirmUpdate)
                 else -> {
                     if (message.decryptionStatus == "FAILED" || message.decryptionStatus == "DECRYPTION_ERROR") {
                         DecryptionErrorContent(message.decryptionStatus, isMine, onDeleteChat)
@@ -450,6 +454,89 @@ fun MessageBubblePreview() {
                 onDeleteChat = {},
                 isAiLoading = false
             )
+        }
+    }
+}
+
+@Composable
+fun AnswerUpdateProposalContent(
+    payload: String,
+    onConfirmUpdate: ((String) -> Unit)?
+) {
+    var isConfirmed by remember { mutableStateOf(false) }
+    
+    // Parse JSON
+    val jsonString = remember(payload) {
+        val regex = Regex("\\{.*\\}", RegexOption.DOT_MATCHES_ALL)
+        regex.find(payload)?.value ?: payload
+    }
+    
+    val (generalExplanation, correctAnswerString, optionsMap) = remember(jsonString) {
+        try {
+            val json = org.json.JSONObject(jsonString)
+            val genExp = json.optString("generalExplanation", "")
+            val correctAns = json.optString("correctAnswerString", "")
+            val opts = mutableMapOf<String, String>()
+            val optsArray = json.optJSONArray("options")
+            if (optsArray != null) {
+                for (i in 0 until optsArray.length()) {
+                    val obj = optsArray.getJSONObject(i)
+                    opts[obj.optString("letter")] = obj.optString("explanation")
+                }
+            }
+            Triple(genExp, correctAns, opts)
+        } catch (e: Exception) {
+            Triple("Parse Error", "", emptyMap<String, String>())
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                "Proposed Database Update",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        
+        if (correctAnswerString.isNotBlank()) {
+            Text("Correct Answer:", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+            Text(correctAnswerString, style = MaterialTheme.typography.bodySmall)
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+        
+        if (generalExplanation.isNotBlank()) {
+            Text("General Explanation:", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+            Text(generalExplanation, style = MaterialTheme.typography.bodySmall)
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+        
+        if (optionsMap.isNotEmpty()) {
+            Text("Option Explanations:", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+            optionsMap.forEach { (letter, exp) ->
+                Text("• $letter: $exp", style = MaterialTheme.typography.bodySmall)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        
+        Button(
+            onClick = {
+                isConfirmed = true
+                onConfirmUpdate?.invoke(jsonString)
+            },
+            enabled = !isConfirmed && onConfirmUpdate != null,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (isConfirmed) "Update Confirmed" else "Confirm Update")
         }
     }
 }

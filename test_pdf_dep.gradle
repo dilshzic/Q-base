@@ -1,0 +1,8 @@
+apply plugin: 'java'
+repositories {
+    google()
+    mavenCentral()
+}
+dependencies {
+    implementation 'androidx.pdf:pdf-viewer-fragment:1.0.0-alpha42' // let's use + or see what happens
+}

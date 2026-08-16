@@ -222,8 +222,8 @@ fun QuestionEditorScreen(
                 }
                 
                 OutlinedTextField(
-                    value = state.explanation,
-                    onValueChange = { viewModel.updateExplanation(it) },
+                    value = state.generalExplanation,
+                    onValueChange = { viewModel.updateGeneralExplanation(it) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .graphicsLayer {
@@ -243,29 +243,7 @@ fun QuestionEditorScreen(
                 )
             }
 
-            item {
-                Text("References", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = state.references,
-                    onValueChange = { viewModel.updateReferences(it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            shadowElevation = 2f
-                            shape = RoundedCornerShape(12.dp)
-                            clip = true
-                        },
-                    shape = RoundedCornerShape(12.dp),
-                    placeholder = { Text("Source, Textbook, Year") },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
-                    )
-                )
-            }
+
             
             item { Spacer(modifier = Modifier.height(32.dp)) }
         }

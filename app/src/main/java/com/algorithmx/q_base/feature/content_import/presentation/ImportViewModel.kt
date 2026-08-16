@@ -294,7 +294,7 @@ class ImportViewModel @Inject constructor(
         }
     }
 
-    fun promoteResponse(responseId: String, customName: String? = null, onFinished: (String, String?) -> Unit) {
+    fun promoteResponse(responseId: String, customName: String? = null, onFinished: (String) -> Unit) {
         viewModelScope.launch {
             val targetName = _collections.value.find { it.collectionId == _selectedCategoryId.value }?.name
             val finalCustomName = customName ?: _newCollectionName.value.ifBlank { null }
@@ -307,8 +307,8 @@ class ImportViewModel @Inject constructor(
             )
             
             if (result.isSuccess) {
-                val setId = result.getOrThrow()
-                onFinished(setId, finalCustomName)
+                val collectionId = result.getOrThrow()
+                onFinished(collectionId)
             } else {
                 _uiState.value = ImportStep.Error(result.exceptionOrNull()?.message ?: "Promotion failed")
             }
@@ -435,6 +435,8 @@ class ImportViewModel @Inject constructor(
         _extractedDocs.value = emptyList()
         docTexts.clear()
         _selectedMethod.value = null
+        _newCollectionName.value = ""
+        _newCollectionDescription.value = ""
     }
 
     /**

@@ -26,9 +26,13 @@ import com.algorithmx.q_base.feature.sessions.data.*
         BrainUsageEntity::class,
         CollectionVersionLedgerEntity::class,
         com.algorithmx.q_base.sync.orchestration.OfflineActionEntity::class,
-        QuestionAiMessageEntity::class
+        QuestionAiMessageEntity::class,
+        CollectionResource::class,
+        AgentExecutionLogEntity::class,
+        QuestionResourceCrossRef::class,
+        SetResourceCrossRef::class
     ],
-    version = 29,
+    version = 37,
     exportSchema = false
 )
 @TypeConverters(com.algorithmx.q_base.core.data.util.TypeConverters::class)
@@ -44,10 +48,69 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun collectionVersionLedgerDao(): CollectionVersionLedgerDao
     abstract fun actionQueueDao(): com.algorithmx.q_base.data.sync.ActionQueueDao
     abstract fun questionAiMessageDao(): QuestionAiMessageDao
+    abstract fun collectionResourceDao(): CollectionResourceDao
+    abstract fun agentExecutionLogDao(): AgentExecutionLogDao
 
     companion object {
         @Volatile
         private var INSTANCE: AppDatabase? = null
+
+        val MIGRATION_31_32 = object : androidx.room.migration.Migration(31, 32) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `QuestionResourceCrossRef` (" +
+                    "`question_id` TEXT NOT NULL, " +
+                    "`resource_id` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`question_id`, `resource_id`))"
+                )
+            }
+        }
+
+        val MIGRATION_32_33 = object : androidx.room.migration.Migration(32, 33) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `CollectionResources` ADD COLUMN `toc` TEXT")
+                db.execSQL("ALTER TABLE `QuestionResourceCrossRef` ADD COLUMN `linked_sections` TEXT")
+            }
+        }
+
+        val MIGRATION_33_34 = object : androidx.room.migration.Migration(33, 34) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `QuestionResourceCrossRef` ADD COLUMN `order_index` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_34_35 = object : androidx.room.migration.Migration(34, 35) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `SetResourceCrossRef` (" +
+                    "`set_id` TEXT NOT NULL, " +
+                    "`resource_id` TEXT NOT NULL, " +
+                    "`linked_sections` TEXT, " +
+                    "`order_index` INTEGER NOT NULL DEFAULT 0, " +
+                    "PRIMARY KEY(`set_id`, `resource_id`))"
+                )
+            }
+        }
+
+        val MIGRATION_35_36 = object : androidx.room.migration.Migration(35, 36) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `Question_Sets` ADD COLUMN `priority_list` TEXT")
+            }
+        }
+
+        val MIGRATION_36_37 = object : androidx.room.migration.Migration(36, 37) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `Answers_new` (`question_id` TEXT NOT NULL, `correct_answer_string` TEXT, `general_explanation` TEXT, PRIMARY KEY(`question_id`))"
+                )
+                db.execSQL(
+                    "INSERT INTO `Answers_new` (`question_id`, `correct_answer_string`, `general_explanation`) SELECT `question_id`, `correct_answer_string`, `general_explanation` FROM `Answers`"
+                )
+                db.execSQL("DROP TABLE `Answers`")
+                db.execSQL("ALTER TABLE `Answers_new` RENAME TO `Answers`")
+            }
+        }
+
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -57,6 +120,7 @@ abstract class AppDatabase : RoomDatabase() {
                         AppDatabase::class.java,
                         "Qbase.db"
                     )
+                    .addMigrations(MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     INSTANCE = instance

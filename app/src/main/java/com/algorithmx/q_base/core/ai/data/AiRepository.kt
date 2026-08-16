@@ -39,12 +39,15 @@ class AiRepository @Inject constructor(
             Count: $count questions.
             Question Type: $type.
             Difficulty Level: $difficulty level scenario.
-            Number of Options: Each question must have exactly $optionCount options.
+            Number of Options: CRITICAL - EVERY question MUST have EXACTLY 5 options (A, B, C, D, E). Do NOT use 4 options.
             
             SPECIAL INSTRUCTIONS FOR QUESTION TYPES:
-            If Question Type is MTF (Multiple True False):
+            CRITICAL for MTF (Multiple True False):
             - Each option should be an independent statement related to the stem.
-            - The "correctLetter" in "answer" MUST be a comma-separated string of "T" and "F" matching the exact order and number of options (e.g., "T,F,T,T,F").
+            - You MUST randomly vary the number of True and False statements for each question between 1 and 4.
+            - Do NOT use the exact same distribution or predictable patterns (like 1 False and 4 True) for every question.
+            - Randomize the positions of the True and False statements.
+            - The "correctLetter" in "answer" MUST be a comma-separated string of "T" and "F" matching the exact order and number of options.
             - The "explanation" field within EACH option must explicitly explain why that specific statement is True or False.
             
             For all other types (e.g., SBA, EMQ):
@@ -52,21 +55,20 @@ class AiRepository @Inject constructor(
             
             Return ONLY a valid JSON object with this exact structure:
             {
-              "collectionTitle": "Physics Basics",
-              "collectionDescription": "Fundamentals of Newtonian physics",
+              "collectionTitle": "...",
+              "collectionDescription": "...",
               "questions": [
                 {
-                  "id": "generate-a-uuid",
                   "stem": "Question text here...",
                   "type": "$type",
+                  "category": "Broad sub-topic (e.g. Thermodynamics). MUST NOT be hyper-specific. Ensure at least 4-5 questions per category.",
                   "options": [
                     {"letter": "A", "text": "Option text...", "explanation": "Why this is right/wrong"},
                     ...
                   ],
                   "answer": {
                     "correctLetter": "A",
-                    "explanation": "Brief explanation...",
-                    "references": "Source title"
+                    "explanation": "Detailed explanation of why the correct option is right and others are wrong."
                   }
                 }
               ]
@@ -112,26 +114,32 @@ class AiRepository @Inject constructor(
         response: AiCollectionResponse,
         parentCollectionId: String,
         parentCollectionName: String
-    ): String = withContext(Dispatchers.IO) { // Return the setId
-        val setId = UUID.randomUUID().toString()
+    ): String = withContext(Dispatchers.IO) { // Return the first setId
+        val groupedQuestions = response.questions.groupBy { it.category.ifBlank { "General" } }
+        var firstSetId: String? = null
         
-        val set = QuestionSet(
-            setId = setId,
-            title = response.collectionTitle,
-            parentCollectionId = parentCollectionId,
-            description = response.collectionDescription,
-            isUserCreated = true
-        )
-        questionDao.insertSet(set)
-
-        saveQuestionsToSet(response.questions, setId, parentCollectionName)
-        setId
+        for ((categoryName, questionsInCategory) in groupedQuestions) {
+            val setId = UUID.randomUUID().toString()
+            if (firstSetId == null) firstSetId = setId
+            
+            val set = QuestionSet(
+                setId = setId,
+                title = categoryName,
+                parentCollectionId = parentCollectionId,
+                description = "Imported AI questions",
+                isUserCreated = true
+            )
+            questionDao.insertSet(set)
+            saveQuestionsToSet(questionsInCategory, setId, parentCollectionName)
+        }
+        
+        parentCollectionId
     }
 
     suspend fun saveAsCollection(
         response: AiCollectionResponse,
         overrideName: String? = null
-    ): String = withContext(Dispatchers.IO) { // Return the setId
+    ): String = withContext(Dispatchers.IO) { // Return the first setId
         val collectionId = UUID.randomUUID().toString()
         var collectionName = overrideName ?: response.collectionTitle
         
@@ -154,19 +162,26 @@ class AiRepository @Inject constructor(
         )
         collectionDao.insertStudyCollections(listOf(collection))
 
-        // 2. Also create a default set under this collection to hold the questions
-        val setId = UUID.randomUUID().toString()
-        val set = QuestionSet(
-            setId = setId,
-            title = "All Questions",
-            parentCollectionId = collectionId,
-            description = "Imported questions for $collectionName",
-            isUserCreated = true
-        )
-        questionDao.insertSet(set)
+        // 2. Create a set for each category
+        val groupedQuestions = response.questions.groupBy { it.category.ifBlank { "General" } }
+        var firstSetId: String? = null
+        
+        for ((categoryName, questionsInCategory) in groupedQuestions) {
+            val setId = UUID.randomUUID().toString()
+            if (firstSetId == null) firstSetId = setId
+            
+            val set = QuestionSet(
+                setId = setId,
+                title = categoryName,
+                parentCollectionId = collectionId,
+                description = "Imported questions for $collectionName",
+                isUserCreated = true
+            )
+            questionDao.insertSet(set)
+            saveQuestionsToSet(questionsInCategory, setId, collectionName)
+        }
 
-        saveQuestionsToSet(response.questions, setId, collectionName)
-        setId
+        collectionId
     }
 
     private suspend fun saveQuestionsToSet(questions: List<com.algorithmx.q_base.core.ai.brain.models.AiQuestion>, setId: String, collectionName: String) {
@@ -176,7 +191,7 @@ class AiRepository @Inject constructor(
             val question = Question(
                 questionId = questionId,
                 collection = collectionName, 
-                category = collectionName, // Align with subject -> category rename
+                category = aiQ.category.ifBlank { collectionName },
                 tags = "AI Generated",
                 questionType = aiQ.type,
                 stem = aiQ.stem,
@@ -214,8 +229,7 @@ class AiRepository @Inject constructor(
             val answer = Answer(
                 questionId = questionId,
                 correctAnswerString = formattedCorrectAnswer,
-                generalExplanation = aiQ.answer.explanation,
-                references = aiQ.answer.references
+                generalExplanation = aiQ.answer.explanation
             )
             questionDao.insertAnswer(answer)
 
@@ -246,31 +260,34 @@ class AiRepository @Inject constructor(
             ${if (!customInstructions.isNullOrBlank()) "ADDITIONAL INSTRUCTIONS: $customInstructions" else ""}
             
             SPECIAL INSTRUCTIONS FOR QUESTION TYPES:
-            If extracting MTF (Multiple True False) questions:
-            - Treat each statement as an option.
-            - The "correctLetter" in "answer" MUST be a comma-separated string of "T" and "F" indicating the true/false status of each option in order (e.g., "T,F,T,T,F").
+            CRITICAL for MTF (Multiple True False):
+            - Treat each statement as an option. MUST have exactly 5 options.
+            - You MUST randomly vary the number of True and False statements for each question between 1 and 4.
+            - Do NOT use the exact same distribution or predictable patterns (like 1 False and 4 True) for every question.
+            - Randomize the positions of the True and False statements.
+            - The "correctLetter" in "answer" MUST be a comma-separated string of "T" and "F" indicating the true/false status of each option in order.
             - The "explanation" field within EACH option must explicitly explain why that specific statement is True or False.
             
             For all other types (e.g., SBA, EMQ):
+            - MUST have exactly 5 options (A, B, C, D, E).
             - The "correctLetter" should simply be the letter of the correct option (e.g., "A").
             
             Return ONLY a valid JSON object with this exact structure:
             {
-              "collectionTitle": "Extracted Collection",
-              "collectionDescription": "Questions extracted from user input",
+              "collectionTitle": "...",
+              "collectionDescription": "...",
               "questions": [
                 {
-                  "id": "generate-a-uuid",
-                  "stem": "Question text...",
+                  "stem": "Question text here...",
                   "type": "SBA",
+                  "category": "Broad sub-topic (e.g. Thermodynamics). MUST NOT be hyper-specific. Ensure at least 4-5 questions per category.",
                   "options": [
                     {"letter": "A", "text": "Option...", "explanation": "..."},
                     ...
                   ],
                   "answer": {
                     "correctLetter": "A",
-                    "explanation": "...",
-                    "references": "..."
+                    "explanation": "Detailed explanation of why the correct option is right."
                   }
                 }
               ]

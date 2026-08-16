@@ -359,7 +359,7 @@ class ReportSyncRepository @Inject constructor(
             }
 
             val realtime = io.appwrite.services.Realtime(appwriteClient)
-            val subscription = realtime.subscribe("tablesdb.qbase_db.tables.reported_groups.rows") { event ->
+            val subscription = realtime.subscribe("databases.qbase_db.collections.reported_groups.documents") { event ->
                 launch {
                     try {
                         trySend(fetchReports())
@@ -399,7 +399,7 @@ class ReportSyncRepository @Inject constructor(
             }
 
             val realtime = io.appwrite.services.Realtime(appwriteClient)
-            val subscription = realtime.subscribe("tablesdb.qbase_db.tables.reported_messages.rows") { event ->
+            val subscription = realtime.subscribe("databases.qbase_db.collections.reported_messages.documents") { event ->
                 launch {
                     try {
                         trySend(fetchAndFilterReports())

@@ -145,6 +145,11 @@ fun ChatViewModel.leaveGroup(chatId: String) {
             chatLocalDataSource.deleteMessagesByChatId(chatId)
             syncRepository.deleteChatOnRemote(chatId)
         } else {
+            val currentAdmins = chat.adminIds
+            if (currentAdmins.contains(currentUserId) && currentAdmins.size == 1) {
+                _actionFeedback.emit("You must promote another admin before leaving")
+                return@launch
+            }
             chatLocalDataSource.deleteChatById(chatId)
             chatLocalDataSource.deleteMessagesByChatId(chatId)
             syncRepository.removeParticipantFromRemote(chatId, currentUserId)
@@ -158,6 +163,7 @@ fun ChatViewModel.reportGroup(chatId: String, reason: String) {
         try {
             val chat = chatLocalDataSource.getChatById(chatId) ?: return@launch
             syncRepository.reportGroup(chat, reason)
+            sendMessage(chatId, "reported the group", type = "ADMIN_ALERT")
             chatLocalDataSource.updateReportedStatus(chatId, true)
             _actionFeedback.emit("Group reported successfully.")
         } catch (e: Exception) {
@@ -184,6 +190,7 @@ fun ChatViewModel.reportMessage(message: MessageEntity, reason: String) {
     viewModelScope.launch {
         try {
             syncRepository.reportMessage(message, reason)
+            sendMessage(message.chatId, "reported a message", type = "ADMIN_ALERT")
             _actionFeedback.emit("Message reported. Our moderation team will review this interaction.")
         } catch (e: Exception) {
             _actionFeedback.emit("Failed to report message: ${e.message}")

@@ -33,5 +33,7 @@ data class QuestionSet(
     @ColumnInfo(name = "created_timestamp")
     val createdTimestamp: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "is_user_created")
-    val isUserCreated: Boolean = false
+    val isUserCreated: Boolean = false,
+    @ColumnInfo(name = "priority_list")
+    val subcollectionContext: String? = null
 )

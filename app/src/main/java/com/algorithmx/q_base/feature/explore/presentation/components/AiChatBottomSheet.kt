@@ -68,21 +68,41 @@ fun AiChatBottomSheet(
             // Messages
             val rawMessages by viewModel.messages.collectAsStateWithLifecycle()
             val isAiLoading by viewModel.isAiLoading.collectAsStateWithLifecycle()
+            val streamingMessage by viewModel.streamingAiMessage.collectAsStateWithLifecycle()
             val listState = rememberLazyListState()
 
             // Map QuestionAiMessageEntity to MessageEntity for the UI component
-            val messages = remember(rawMessages) {
-                rawMessages.map { msg ->
+            val messages = remember(rawMessages, streamingMessage) {
+                val mapped = rawMessages.map { msg ->
+                    val isProposal = msg.payload.contains("\"action\": \"UPDATE_ANSWER_PROPOSAL\"") || msg.payload.contains("\"action\":\"UPDATE_ANSWER_PROPOSAL\"")
+                    val msgType = if (isProposal) "ANSWER_UPDATE_PROPOSAL" else "TEXT"
+                    
                     MessageEntity(
                         messageId = msg.messageId,
                         chatId = msg.questionId,
                         senderId = if (msg.sender == "AI") "AI_BOT" else "USER",
                         payload = msg.payload,
-                        type = "TEXT",
+                        type = msgType,
                         timestamp = msg.timestamp,
                         status = "SENT"
                     )
+                }.toMutableList()
+                
+                if (streamingMessage != null) {
+                    val isProposal = streamingMessage!!.contains("\"action\": \"UPDATE_ANSWER_PROPOSAL\"") || streamingMessage!!.contains("\"action\":\"UPDATE_ANSWER_PROPOSAL\"")
+                    mapped.add(
+                        MessageEntity(
+                            messageId = "streaming_msg",
+                            chatId = questionId,
+                            senderId = "AI_BOT",
+                            payload = streamingMessage ?: "",
+                            type = if (isProposal) "ANSWER_UPDATE_PROPOSAL" else "TEXT",
+                            timestamp = System.currentTimeMillis(),
+                            status = "SENT"
+                        )
+                    )
                 }
+                mapped
             }
 
             val sheetOpenTime = remember { System.currentTimeMillis() }
@@ -116,6 +136,7 @@ fun AiChatBottomSheet(
                             onReportMessage = {},
                             onProfileClick = {},
                             onDeleteChat = {},
+                            onConfirmUpdate = { viewModel.confirmUpdate(it) },
                             isAiLoading = isAiLoading && !isMine && index == messages.size - 1,
                             isFirstInGroup = isFirst,
                             isLastInGroup = isLast

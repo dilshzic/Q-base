@@ -267,6 +267,11 @@ fun ChatDetailScreen(
                         ) { index, message ->
                             if (message.type == "DB_CHANGE") {
                                 SystemMessageItem(message.payload)
+                            } else if (message.type == "ADMIN_ALERT") {
+                                val isAdmin = state.chat?.isAdmin(state.currentUserId) == true
+                                if (isAdmin) {
+                                    SystemMessageItem(message.payload, isAlert = true)
+                                }
                             } else {
                                 val isMine = message.senderId == state.currentUserId
                                 val prevMessage = if (index > 0) messages[index - 1] else null

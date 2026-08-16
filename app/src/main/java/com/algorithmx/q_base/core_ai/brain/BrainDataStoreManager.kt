@@ -56,7 +56,7 @@ class BrainDataStoreManager @Inject constructor(
         
         val defaultModel = BrainRegistry.allModelCodes.firstOrNull { 
             BrainRegistry.getProviderForModel(it) == BrainProvider.GEMINI 
-        } ?: "gemini-3.1-flash-lite"
+        } ?: "gemini-3.5-flash-lite"
         
         val rawModelName = preferences[PreferencesKeys.MODEL] ?: defaultModel
         val modelName = if (BrainRegistry.allModelCodes.contains(rawModelName)) rawModelName else defaultModel

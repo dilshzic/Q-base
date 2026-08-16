@@ -29,7 +29,7 @@ class NotificationHelper @Inject constructor(
 
     fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             
             val chatChannel = NotificationChannel(
                 CHANNEL_MESSAGES,
@@ -47,8 +47,12 @@ class NotificationHelper @Inject constructor(
                 description = "Notifications for study session invites"
             }
 
-            manager.createNotificationChannel(chatChannel)
-            manager.createNotificationChannel(sessionChannel)
+            try {
+                manager?.createNotificationChannel(chatChannel)
+                manager?.createNotificationChannel(sessionChannel)
+            } catch (e: Exception) {
+                // Ignore in isolated processes where INotificationManager is null
+            }
         }
     }
 

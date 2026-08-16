@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -44,6 +45,7 @@ fun CollectionOverviewScreen(
     onContinueSession: (String, Int) -> Unit,
     onExplore: (String) -> Unit,
     onStartSet: (String) -> Unit,
+    onResourcesClick: (String) -> Unit,
     onReportCollection: (String) -> Unit,
     onDeleteCollection: (StudyCollection) -> Unit = {},
     onProfileClick: () -> Unit,
@@ -265,7 +267,26 @@ fun CollectionOverviewScreen(
                     )
                 }
 
+                Spacer(modifier = Modifier.height(16.dp))
+
                 val isUserGroupAdmin by viewModel?.isUserGroupAdmin?.collectAsState() ?: remember { mutableStateOf(false) }
+
+                // SHELVED FOR V1.0: Advanced Resource Linking
+                // Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                //     Button(
+                //         onClick = { onResourcesClick(collection.collectionId) },
+                //         modifier = Modifier.fillMaxWidth().height(64.dp),
+                //         shape = RoundedCornerShape(20.dp),
+                //         colors = ButtonDefaults.buttonColors(
+                //             containerColor = MaterialTheme.colorScheme.tertiary
+                //         )
+                //     ) {
+                //         Icon(Icons.Rounded.FolderOpen, contentDescription = null)
+                //         Spacer(modifier = Modifier.width(12.dp))
+                //         Text("Resources", fontWeight = FontWeight.Bold)
+                //     }
+                // }
+
                 if (collection.isShared && isUserGroupAdmin) {
                     Spacer(modifier = Modifier.height(24.dp))
                     Card(

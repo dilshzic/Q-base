@@ -2,9 +2,13 @@ package com.algorithmx.q_base.feature.explore.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.algorithmx.q_base.core.ai.data.AiRepository
+import com.algorithmx.q_base.core.ai.agent.AgentRegistry
 import com.algorithmx.q_base.core.ai.data.QuestionAiMessageDao
 import com.algorithmx.q_base.core.ai.data.QuestionAiMessageEntity
+import com.algorithmx.q_base.data.collections.QuestionDao
+import com.algorithmx.q_base.data.collections.QuestionOption
+import com.algorithmx.q_base.data.collections.Answer
+import org.json.JSONObject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +20,8 @@ import javax.inject.Inject
 @HiltViewModel
 class QuestionAiChatViewModel @Inject constructor(
     private val questionAiMessageDao: QuestionAiMessageDao,
-    private val aiRepository: AiRepository
+    private val questionDao: QuestionDao,
+    private val agentRegistry: AgentRegistry
 ) : ViewModel() {
 
     private val _messages = MutableStateFlow<List<QuestionAiMessageEntity>>(emptyList())
@@ -25,6 +30,9 @@ class QuestionAiChatViewModel @Inject constructor(
     private val _isAiLoading = MutableStateFlow(false)
     val isAiLoading: StateFlow<Boolean> = _isAiLoading.asStateFlow()
 
+    private val _streamingAiMessage = MutableStateFlow<String?>(null)
+    val streamingAiMessage: StateFlow<String?> = _streamingAiMessage.asStateFlow()
+
     private var currentQuestionId: String? = null
     var aiQuestionStem: String? = null
     private var chatJob: kotlinx.coroutines.Job? = null
@@ -32,7 +40,25 @@ class QuestionAiChatViewModel @Inject constructor(
     fun loadChatForQuestion(questionId: String, initialContext: String? = null) {
         if (currentQuestionId == questionId) return
         currentQuestionId = questionId
-        aiQuestionStem = initialContext
+        
+        viewModelScope.launch {
+            val q = questionDao.getQuestionById(questionId)
+            val opts = questionDao.getOptionsForQuestionOnce(questionId)
+            val ans = questionDao.getAnswerForQuestionOnce(questionId)
+            
+            val contextBuilder = StringBuilder()
+            if (!initialContext.isNullOrBlank()) {
+                contextBuilder.appendLine(initialContext)
+            }
+            contextBuilder.appendLine("Current Stem: ${q?.stem}")
+            contextBuilder.appendLine("Current Options: ${opts.joinToString { "${it.optionLetter}: ${it.optionText}" }}")
+            contextBuilder.appendLine("Current Answer: ${ans?.correctAnswerString}")
+            contextBuilder.appendLine("Current General Explanation: ${ans?.generalExplanation}")
+            opts.forEach { opt -> 
+                contextBuilder.appendLine("Current Option ${opt.optionLetter} Explanation: ${opt.optionExplanation}")
+            }
+            aiQuestionStem = contextBuilder.toString()
+        }
         
         chatJob?.cancel()
         chatJob = viewModelScope.launch {
@@ -76,46 +102,116 @@ class QuestionAiChatViewModel @Inject constructor(
             questionAiMessageDao.insertMessage(userMessage)
             
             _isAiLoading.value = true
+            _streamingAiMessage.value = ""
+            
             try {
-                val fullPrompt = buildString {
-                    appendLine("You are an expert educational AI tutor. You are helping a user with a specific multiple choice question.")
-                    appendLine("System Instruction: Make your chat replies short and concise unless the user explicitly states to 'Explain' or asks for detailed explanations.")
-                    if (!aiQuestionStem.isNullOrBlank()) {
-                        appendLine("The question context is:")
-                        appendLine(aiQuestionStem)
-                    }
-                    appendLine("The conversation history is as follows:")
-                    _messages.value.forEach { m ->
-                        appendLine("${m.sender}: ${m.payload}")
-                    }
-                    appendLine("USER: $text")
-                    appendLine("AI:")
+                val agent = agentRegistry.getAgent("QUESTION_MASTER_AGENT")
+                if (agent == null) {
+                    throw IllegalStateException("QuestionMasterAgent not found")
+                }
+                
+                // Add the question context to the session manager if it's the first message
+                // Actually, QuestionMasterAgent uses processChat which delegates to session manager.
+                // We can pass the AI question stem directly in the input if we want, or just let the session manager handle it.
+                val promptWithContext = if (!aiQuestionStem.isNullOrBlank()) {
+                    "Context: $aiQuestionStem\n\nQuestion: $text"
+                } else {
+                    text
+                }
+                
+                var fullResponse = ""
+                
+                agent.processChat(promptWithContext, questionId).collect { chunk ->
+                    fullResponse += chunk
+                    _streamingAiMessage.value = fullResponse
+                }
+                
+                // Save final message to DB
+                val aiMessage = QuestionAiMessageEntity(
+                    messageId = UUID.randomUUID().toString(),
+                    questionId = questionId,
+                    sender = "AI",
+                    payload = fullResponse,
+                    timestamp = System.currentTimeMillis()
+                )
+                questionAiMessageDao.insertMessage(aiMessage)
+                
+            } catch (e: Exception) {
+                val errorMsg = QuestionAiMessageEntity(
+                    messageId = UUID.randomUUID().toString(),
+                    questionId = questionId,
+                    sender = "AI",
+                    payload = "I'm sorry, I encountered an error: ${e.message}",
+                    timestamp = System.currentTimeMillis()
+                )
+                questionAiMessageDao.insertMessage(errorMsg)
+            } finally {
+                _streamingAiMessage.value = null
+                _isAiLoading.value = false
+            }
+        }
+    }
+
+    fun confirmUpdate(jsonPayload: String) {
+        val questionId = currentQuestionId ?: return
+        viewModelScope.launch {
+            try {
+                val regex = Regex("\\{.*\\}", RegexOption.DOT_MATCHES_ALL)
+                val jsonString = regex.find(jsonPayload)?.value ?: jsonPayload
+                val json = JSONObject(jsonString)
+
+                val generalExplanation = json.optString("generalExplanation", "")
+                val correctAnswerString = json.optString("correctAnswerString", "")
+                
+                val ans = questionDao.getAnswerForQuestionOnce(questionId)
+                if (ans != null) {
+                    val updatedAnswer = ans.copy(
+                        generalExplanation = generalExplanation,
+                        correctAnswerString = correctAnswerString
+                    )
+                    questionDao.insertAnswer(updatedAnswer)
+                } else {
+                    questionDao.insertAnswer(Answer(questionId, correctAnswerString, generalExplanation))
                 }
 
-                val result = aiRepository.getAiAssistance(fullPrompt)
-                result.onSuccess { reply ->
-                    val aiMessage = QuestionAiMessageEntity(
-                        messageId = UUID.randomUUID().toString(),
-                        questionId = questionId,
-                        sender = "AI",
-                        payload = reply,
-                        timestamp = System.currentTimeMillis()
-                    )
-                    questionAiMessageDao.insertMessage(aiMessage)
-                }.onFailure { e ->
-                    val errorMsg = QuestionAiMessageEntity(
-                        messageId = UUID.randomUUID().toString(),
-                        questionId = questionId,
-                        sender = "AI",
-                        payload = "I'm sorry, I encountered an error: ${e.message}",
-                        timestamp = System.currentTimeMillis()
-                    )
-                    questionAiMessageDao.insertMessage(errorMsg)
+                val optionsArray = json.optJSONArray("options")
+                if (optionsArray != null) {
+                    val currentOptions = questionDao.getOptionsForQuestionOnce(questionId)
+                    val optionsToUpdate = mutableListOf<QuestionOption>()
+                    
+                    for (i in 0 until optionsArray.length()) {
+                        val optObj = optionsArray.getJSONObject(i)
+                        val letter = optObj.optString("letter", "")
+                        val explanation = optObj.optString("explanation", "")
+                        
+                        val existingOpt = currentOptions.find { it.optionLetter == letter }
+                        if (existingOpt != null) {
+                            optionsToUpdate.add(existingOpt.copy(optionExplanation = explanation))
+                        }
+                    }
+                    if (optionsToUpdate.isNotEmpty()) {
+                        questionDao.insertOptions(optionsToUpdate)
+                    }
                 }
+                
+                // Add a success message to the chat
+                val successMsg = QuestionAiMessageEntity(
+                    messageId = UUID.randomUUID().toString(),
+                    questionId = questionId,
+                    sender = "AI",
+                    payload = "Successfully updated the database!",
+                    timestamp = System.currentTimeMillis()
+                )
+                questionAiMessageDao.insertMessage(successMsg)
             } catch (e: Exception) {
-                // Keep UI simple
-            } finally {
-                _isAiLoading.value = false
+                val errorMsg = QuestionAiMessageEntity(
+                    messageId = UUID.randomUUID().toString(),
+                    questionId = questionId,
+                    sender = "AI",
+                    payload = "Failed to apply updates: ${e.message}",
+                    timestamp = System.currentTimeMillis()
+                )
+                questionAiMessageDao.insertMessage(errorMsg)
             }
         }
     }

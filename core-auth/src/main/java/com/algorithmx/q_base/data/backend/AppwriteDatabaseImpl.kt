@@ -213,7 +213,7 @@ class AppwriteDatabaseImpl @Inject constructor(
             }
 
             val realtime = Realtime(client)
-            val channel = "tablesdb.$databaseId.tables.$collectionId.rows.$documentId"
+            val channel = "databases.$databaseId.collections.$collectionId.documents.$documentId"
             val subscription = realtime.subscribe(channel) { event ->
                 try {
                     val payload = event.payload
@@ -263,7 +263,7 @@ class AppwriteDatabaseImpl @Inject constructor(
             }
 
             val realtime = Realtime(client)
-            val channel = "tablesdb.$databaseId.tables.$collectionId.rows"
+            val channel = "databases.$databaseId.collections.$collectionId.documents"
             val subscription = realtime.subscribe(channel) {
                 scope.launch {
                     listDocuments(collectionId).onSuccess { updatedList ->

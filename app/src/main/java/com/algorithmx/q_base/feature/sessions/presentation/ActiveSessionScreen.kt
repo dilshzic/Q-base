@@ -331,7 +331,6 @@ fun ActiveSessionScreen(
                             isAnswerRevealed = isCompleted,
                             correctAnswers = currentAnswer?.correctAnswerString?.split(",")?.map { it.trim() } ?: emptyList(),
                             explanation = currentAnswer?.generalExplanation,
-                            references = currentAnswer?.references,
                             onPinToggled = { viewModel.toggleFlag() },
                             onDelete = { /* Logic? */ },
                             onCopy = {

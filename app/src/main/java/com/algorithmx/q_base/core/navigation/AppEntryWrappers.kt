@@ -110,6 +110,9 @@ fun CollectionOverviewWrapper(key: Screen.CollectionOverview, navigator: Navigat
         onStartSet = { setId ->
             navigator.navigate(Screen.ExploreSet(setId))
         },
+        onResourcesClick = { collectionId ->
+            navigator.navigate(Screen.CollectionResources(collectionId))
+        },
         onReportCollection = { reason ->
             collection?.let { viewModel.reportCollection(it, reason) }
         },
@@ -121,6 +124,29 @@ fun CollectionOverviewWrapper(key: Screen.CollectionOverview, navigator: Navigat
         onBack = { navigator.goBack() },
         currentUser = currentUser,
         viewModel = viewModel
+    )
+}
+
+@Composable
+fun CollectionResourcesWrapper(key: Screen.CollectionResources, navigator: Navigator) {
+    val exploreViewModel: com.algorithmx.q_base.feature.explore.presentation.ExploreViewModel = hiltViewModel()
+    val isUserGroupAdmin by exploreViewModel.isUserGroupAdmin.collectAsStateWithLifecycle()
+    
+    LaunchedEffect(key.collectionId) {
+        exploreViewModel.loadCollectionOverview(key.collectionId)
+    }
+
+    CollectionResourcesScreen(
+        collectionId = key.collectionId,
+        folderId = key.folderId,
+        isUserGroupAdmin = isUserGroupAdmin,
+        onBack = { navigator.goBack() },
+        onNavigateToFolder = { folderId ->
+            navigator.navigate(Screen.CollectionResources(key.collectionId, folderId))
+        },
+        onNavigateToPdfViewer = { uri, title ->
+            navigator.navigate(Screen.PdfViewer(uri, title))
+        }
     )
 }
 

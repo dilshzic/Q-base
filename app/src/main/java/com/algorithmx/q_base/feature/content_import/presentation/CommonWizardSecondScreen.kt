@@ -23,6 +23,7 @@ fun ImportConfigView(onProceed: (List<String>, String) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .padding(24.dp), 
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
@@ -98,6 +99,7 @@ fun GenerateConfigView(onProceed: (ExtractionConfigData) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .padding(24.dp)
             .verticalScroll(rememberScrollState()), 
         verticalArrangement = Arrangement.spacedBy(24.dp)
@@ -152,20 +154,6 @@ fun GenerateConfigView(onProceed: (ExtractionConfigData) -> Unit) {
                         selected = difficulty == level, 
                         onClick = { difficulty = level }, 
                         label = { Text(level, fontWeight = FontWeight.Bold) }
-                    ) 
-                } 
-            }
-        }
-        
-        Column {
-            Text("Options Per Question", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { 
-                listOf(4, 5).forEach { opt -> 
-                    FilterChip(
-                        selected = optionCount == opt, 
-                        onClick = { optionCount = opt }, 
-                        label = { Text("$opt Options", fontWeight = FontWeight.Bold) }
                     ) 
                 } 
             }

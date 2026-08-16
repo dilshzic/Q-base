@@ -103,6 +103,19 @@ fun rememberAppEntryProvider(navigator: Navigator) = remember(navigator) {
             CollectionOverviewWrapper(key, navigator)
         }
 
+        entry<Screen.CollectionResources> { key ->
+            CollectionResourcesWrapper(key, navigator)
+        }
+
+        // SHELVED FOR V1.0: Advanced Resource Linking
+        // entry<Screen.PdfViewer> { key ->
+        //     PdfViewerScreen(
+        //         uri = key.uri,
+        //         title = key.title,
+        //         onBack = { navigator.goBack() }
+        //     )
+        // }
+
         entry<Screen.PinnedQuestions> {
             PinnedQuestionsWrapper(navigator)
         }
@@ -171,9 +184,13 @@ fun rememberAppEntryProvider(navigator: Navigator) = remember(navigator) {
                 targetId = null,
                 onBack = { navigator.goBack() },
                 onProfileClick = { navigator.navigate(Screen.Profile) },
-                onNavigateToManualEditor = { targetId, name ->
+                onNavigateToCollection = { collectionId ->
                     navigator.goBack()
-                    navigator.navigate(Screen.ManualBuilder(targetId, name))
+                    if (collectionId == "new") {
+                        navigator.navigate(Screen.CreateNewCollection)
+                    } else {
+                        navigator.navigate(Screen.CollectionOverview(collectionId))
+                    }
                 }
             )
         }
@@ -250,9 +267,13 @@ fun rememberAppEntryProvider(navigator: Navigator) = remember(navigator) {
                 targetId = key.targetId,
                 onBack = { navigator.goBack() },
                 onProfileClick = { navigator.navigate(Screen.Profile) },
-                onNavigateToManualEditor = { setId, name ->
+                onNavigateToCollection = { collectionId ->
                     navigator.goBack()
-                    navigator.navigate(Screen.ManualBuilder(setId, name))
+                    if (collectionId == "new") {
+                        navigator.navigate(Screen.CreateNewCollection)
+                    } else {
+                        navigator.navigate(Screen.CollectionOverview(collectionId))
+                    }
                 }
             )
         }

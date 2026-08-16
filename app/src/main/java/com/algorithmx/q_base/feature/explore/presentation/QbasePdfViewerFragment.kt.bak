@@ -1,0 +1,31 @@
+package com.algorithmx.q_base.feature.explore.presentation
+
+import androidx.pdf.viewer.fragment.PdfViewerFragment
+import androidx.pdf.view.PdfView
+import androidx.pdf.PdfDocument
+import androidx.pdf.ExperimentalPdfApi
+
+@OptIn(ExperimentalPdfApi::class)
+class QbasePdfViewerFragment : PdfViewerFragment() {
+    var initialPageToScroll: Int = 0
+    private var internalPdfView: PdfView? = null
+
+    override fun onPdfViewCreated(view: PdfView) {
+        super.onPdfViewCreated(view)
+        internalPdfView = view
+    }
+
+    override fun onLoadDocumentSuccess(document: PdfDocument) {
+        super.onLoadDocumentSuccess(document)
+        if (initialPageToScroll > 0) {
+            // Post to UI thread to allow layout passes to complete
+            view?.postDelayed({
+                try {
+                    internalPdfView?.scrollToPage(initialPageToScroll)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }, 300)
+        }
+    }
+}

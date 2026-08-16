@@ -19,6 +19,8 @@ sealed class Screen : NavKey {
 
     // --- Study & Explore Flows ---
     @Serializable data class CollectionOverview(val collectionId: String) : Screen()
+    @Serializable data class CollectionResources(val collectionId: String, val folderId: String? = null) : Screen()
+    @Serializable data class PdfViewer(val uri: String, val title: String) : Screen()
     @Serializable data class ExploreSet(
         val setId: String, 
         val sessionId: String? = null, 

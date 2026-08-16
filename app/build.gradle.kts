@@ -24,7 +24,7 @@ android {
 
     defaultConfig {
         applicationId = "com.algorithmx.q_base"
-        minSdk = 24
+        minSdk = 28
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
@@ -59,6 +59,7 @@ android {
 
 dependencies {
     implementation("com.github.dilshzic:alx-core-ai:v1.0.3")
+    implementation("com.github.dilshzic:Neo_Leaf:v1.0.2")
     implementation(project(":core-chat"))
     implementation(project(":core-auth"))
     implementation(project(":core-crypto"))
@@ -112,8 +113,14 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
 
+    // WorkManager
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
+    implementation("androidx.hilt:hilt-work:1.2.0")
+    ksp("androidx.hilt:hilt-compiler:1.2.0")
+
     // Storage
     implementation(libs.androidx.datastore.preferences)
+    implementation("androidx.documentfile:documentfile:1.0.1")
 
     // Appwrite
     implementation(libs.appwrite.sdk)
@@ -147,4 +154,8 @@ dependencies {
     
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    
+    // Jetpack PDF Library (Shelved for v1.0)
+    // implementation("androidx.pdf:pdf-viewer-fragment:1.0.0-alpha19")
+    // implementation("androidx.fragment:fragment-compose:1.8.1")
 }

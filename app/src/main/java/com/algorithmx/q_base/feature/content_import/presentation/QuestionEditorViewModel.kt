@@ -26,8 +26,8 @@ data class QuestionEditorState(
         OptionState("A", ""), OptionState("B", ""), OptionState("C", ""), OptionState("D", ""), OptionState("E", "")
     ),
     val correctAnswer: String = "A",
-    val explanation: String = "",
-    val references: String = "",
+    val questionType: String = "",
+    val generalExplanation: String = "",
     val aiSuggestions: String? = null,
     // TODO: REMOVE_IN_PHASE6 - temporary AI preview field. Replace with
     // a stable field name or remove after AI feature finalization and UI
@@ -74,8 +74,8 @@ class QuestionEditorViewModel @Inject constructor(
                         stem = q.stem,
                         options = opts.map { OptionState(it.optionLetter, it.optionText ?: "", it.optionExplanation ?: "") },
                         correctAnswer = ans?.correctAnswerString ?: "A",
-                        explanation = ans?.generalExplanation ?: "",
-                        references = ans?.references ?: ""
+                        questionType = q.questionType ?: "",
+                        generalExplanation = ans?.generalExplanation ?: ""
                     )
                 }
             }
@@ -104,12 +104,8 @@ class QuestionEditorViewModel @Inject constructor(
         _state.value = _state.value.copy(correctAnswer = answer)
     }
 
-    fun updateExplanation(explanation: String) {
-        _state.value = _state.value.copy(explanation = explanation)
-    }
-
-    fun updateReferences(refs: String) {
-        _state.value = _state.value.copy(references = refs)
+    fun updateGeneralExplanation(explanation: String) {
+        _state.value = _state.value.copy(generalExplanation = explanation)
     }
 
     fun getAiAssist() {
@@ -151,7 +147,7 @@ class QuestionEditorViewModel @Inject constructor(
     fun applyAiExplanation() {
         val aiExp = _state.value.temporaryAiExplanation ?: return
         _state.value = _state.value.copy(
-            explanation = aiExp,
+            generalExplanation = aiExp,
             temporaryAiExplanation = null
         )
     }
@@ -217,8 +213,7 @@ class QuestionEditorViewModel @Inject constructor(
             val answer = Answer(
                 questionId = qId,
                 correctAnswerString = currentState.correctAnswer,
-                generalExplanation = currentState.explanation,
-                references = currentState.references
+                generalExplanation = currentState.generalExplanation
             )
             questionDao.insertAnswer(answer)
             
@@ -244,8 +239,7 @@ class QuestionEditorViewModel @Inject constructor(
                                 put("options", optsArray)
                                 
                                 put("correctAnswer", currentState.correctAnswer)
-                                put("explanation", currentState.explanation)
-                                put("references", currentState.references)
+                                put("generalExplanation", currentState.generalExplanation)
                             }
                             syncRepository.sendCollectionPatch(col.sharedWithGroupId, colId, "UPSERT_QUESTION", data)
                         } catch (e: Exception) {

@@ -1,0 +1,26 @@
+package com.algorithmx.q_base.feature.explore.presentation
+
+import android.os.Bundle
+import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.compose.setContent
+import com.algorithmx.q_base.core.designsystem.theme.QbaseTheme
+
+class PdfViewerActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val uriStr = intent.getStringExtra("pdf_uri") ?: return finish()
+        val title = intent.getStringExtra("pdf_name") ?: "PDF Document"
+        val startPage = intent.getIntExtra("pdf_start_page", 0)
+
+        setContent {
+            QbaseTheme {
+                PdfViewerScreen(
+                    uri = uriStr,
+                    title = title,
+                    startPage = startPage,
+                    onBack = { finish() }
+                )
+            }
+        }
+    }
+}

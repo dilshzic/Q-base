@@ -53,12 +53,10 @@ import com.algorithmx.q_base.data.collections.StudyCollection
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommonWizardFirstScreen(
-        name: String,
         description: String,
         extractedText: String,
         collections: List<StudyCollection>,
         selectedCategoryId: String?,
-        onNameChanged: (String) -> Unit,
         onDescriptionChanged: (String) -> Unit,
         onCategorySelected: (String?) -> Unit,
         onRawTextUpdated: (String) -> Unit,
@@ -76,27 +74,10 @@ fun CommonWizardFirstScreen(
             }
         val clipboardManager = LocalClipboardManager.current
 
-    // A side effect that automatically generates a collection title from the first few words of the
-    // description if the name is blank.
-    LaunchedEffect(description, extractedText) {
-        if (name.isBlank()) {
-            if (description.isNotBlank()) {
-                val words = description.trim().split("\\s+".toRegex())
-                val autoName =
-                        if (words.size >= 2) {
-                            words.take(3).joinToString(" ").replace("[^a-zA-Z0-9 ]".toRegex(), "")
-                        } else {
-                            "Practice Set"
-                        }
-                onNameChanged(autoName)
-            } else if (extractedText.isNotBlank()) {
-                onNameChanged("Practice Set")
-            }
-        }
-    }
+    // Auto-name generation has been removed as the AI will suggest a name.
 
     Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxSize().imePadding().padding(24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         // 1. Main Header: Asks the user for their practice goal.
@@ -106,7 +87,8 @@ fun CommonWizardFirstScreen(
                 fontWeight = FontWeight.Black
         )
 
-        // 2. Multiline Text Area: The primary input for the user to describe the content they want
+
+        // 3. Multiline Text Area: The primary input for the user to describe the content they want
         // the AI to generate.
         OutlinedTextField(
                 value = description,

@@ -129,7 +129,7 @@ fun SessionResultsScreen(
                             isAnswerRevealed = true,
                             correctAnswers = review.answer?.correctAnswerString?.split(",")?.map { it.trim() } ?: emptyList(),
                             explanation = review.answer?.generalExplanation,
-                            references = review.answer?.references
+                            onCheckAnswer = null
                         )
                     }
                 }

@@ -62,6 +62,7 @@ fun ExploreQuestionPagerScreen(
     onSaveAiAsOfficial: (Int) -> Unit,
     onClearAiResponse: (Int) -> Unit,
     onDeleteQuestion: (Int) -> Unit,
+    onReloadQuestionDetails: (Int) -> Unit = {},
     onEditQuestion: (Int) -> Unit = {},
     onProfileClick: () -> Unit,
     onBack: () -> Unit,
@@ -200,7 +201,6 @@ fun ExploreQuestionPagerScreen(
                         isAnswerRevealed = state.isAnswerRevealed,
                         correctAnswers = state.answer?.correctAnswerString?.split(",")?.map { it.trim() } ?: emptyList(),
                         explanation = state.answer?.generalExplanation,
-                        references = state.answer?.references,
                         onCheckAnswer = { onCheckAnswer(page) },
                         onPinToggled = { onPinToggled(page) },
                         onAddToSet = { showCollectionDialog = true },
@@ -208,6 +208,7 @@ fun ExploreQuestionPagerScreen(
                         onDelete = { onDeleteQuestion(page) },
                         isEditable = state.isEditable,
                         onEditQuestion = { onEditQuestion(page) },
+                        onDatabaseUpdated = { onReloadQuestionDetails(page) },
                         onReport = { showReportDialog = true },
                         onAskAi = {
                             // Open the interactive AI chat bottom sheet and seed with the full question context

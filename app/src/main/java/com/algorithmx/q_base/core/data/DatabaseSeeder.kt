@@ -143,7 +143,6 @@ class DatabaseSeeder @Inject constructor(
                         val idIdx = cursor.getColumnIndexOrThrow("question_id")
                         val ansIdx = cursor.getColumnIndexOrThrow("correct_answer_string")
                         val genIdx = cursor.getColumnIndexOrThrow("general_explanation")
-                        val refIdx = cursor.getColumnIndex("reference")
 
                         val batch = mutableListOf<Answer>()
                         while (cursor.moveToNext()) {
@@ -169,8 +168,7 @@ class DatabaseSeeder @Inject constructor(
                             batch.add(Answer(
                                 questionId = qId,
                                 correctAnswerString = ansStr,
-                                generalExplanation = cursor.getString(genIdx),
-                                references = getColumnString(cursor, refIdx)
+                                generalExplanation = cursor.getString(genIdx)
                             ))
                             if (batch.size >= batchSize) {
                                 questionDao.insertAnswers(batch)

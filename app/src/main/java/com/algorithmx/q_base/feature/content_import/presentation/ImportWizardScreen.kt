@@ -23,7 +23,7 @@ fun ImportWizardScreen(
     targetId: String? = null,
     onBack: () -> Unit,
     onProfileClick: () -> Unit,
-    onNavigateToManualEditor: (String, String?) -> Unit
+    onNavigateToCollection: (collectionId: String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val collections by viewModel.collections.collectAsStateWithLifecycle()
@@ -36,6 +36,12 @@ fun ImportWizardScreen(
     
     LaunchedEffect(Unit) {
         viewModel.setInitialSource(source, targetId)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.reset()
+        }
     }
 
     // BackHandler for wizard step navigation
@@ -107,16 +113,14 @@ fun ImportWizardScreen(
                     is ImportStep.ChooseMethod -> ChooseMethodScreen(
                         onGenerateClick = { viewModel.navigateTo(ImportStep.NameAndDestination) },
                         onExtractClick = { viewModel.navigateTo(ImportStep.ExtractionIngest) },
-                        onManualClick = { onNavigateToManualEditor("new", "Manual Collection") }
+                        onManualClick = { onNavigateToCollection("new") } // Navigates to collection view
                     )
                     // Map both states to the same CommonWizardFirstScreen so importing references does not proceed
                     is ImportStep.NameAndDestination, is ImportStep.MediaInput -> CommonWizardFirstScreen(
-                        name = collectionName,
                         description = collectionDesc,
                         extractedText = extractedText,
                         collections = collections,
                         selectedCategoryId = selectedCategoryId,
-                        onNameChanged = { viewModel.updateNewCollectionName(it) },
                         onDescriptionChanged = { viewModel.updateNewCollectionDescription(it) },
                         onCategorySelected = { viewModel.selectCategory(it) },
                         onRawTextUpdated = { viewModel.onRawTextUpdated(it) },
@@ -155,8 +159,9 @@ fun ImportWizardScreen(
                         onNameChanged = { viewModel.updateNewCollectionName(it) },
                         onCategorySelected = { viewModel.selectCategory(it) },
                         onFinished = {
-                            viewModel.promoteResponse(step.responseId, collectionName) { setId, finalName ->
-                                onNavigateToManualEditor(setId, finalName)
+                            viewModel.promoteResponse(step.responseId, collectionName) { collectionId ->
+                                viewModel.reset()
+                                onNavigateToCollection(collectionId)
                             }
                         }
                     )
@@ -181,12 +186,12 @@ fun ImportWizardScreen(
                             collectionName = collectionName,
                             onNameChanged = { viewModel.updateNewCollectionName(it) },
                             onManualEditClick = {
-                                viewModel.promoteResponse(step.responseId, collectionName) { setId, finalName ->
-                                    onNavigateToManualEditor(setId, finalName)
+                                viewModel.promoteResponse(step.responseId, collectionName) { collectionId ->
+                                    onNavigateToCollection(collectionId)
                                 }
                             },
                             onFinished = {
-                                viewModel.promoteResponse(step.responseId, collectionName) { _, _ ->
+                                viewModel.promoteResponse(step.responseId, collectionName) { collectionId ->
                                     onBack()
                                 }
                             }

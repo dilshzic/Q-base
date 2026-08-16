@@ -52,4 +52,10 @@ object DaoModule {
 
     @Provides
     fun provideQuestionAiMessageDao(database: AppDatabase): com.algorithmx.q_base.core.ai.data.QuestionAiMessageDao = database.questionAiMessageDao()
+
+    @Provides
+    fun provideCollectionResourceDao(database: AppDatabase): com.algorithmx.q_base.data.collections.CollectionResourceDao = database.collectionResourceDao()
+
+    @Provides
+    fun provideAgentExecutionLogDao(database: AppDatabase): com.algorithmx.q_base.core.ai.data.AgentExecutionLogDao = database.agentExecutionLogDao()
 }

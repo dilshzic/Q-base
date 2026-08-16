@@ -86,4 +86,22 @@ interface CollectionDao {
 
     @Query("DELETE FROM StudyCollections")
     suspend fun deleteAllStudyCollections()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSetResourceCrossRef(crossRef: SetResourceCrossRef)
+
+    @Query("DELETE FROM SetResourceCrossRef WHERE set_id IN (SELECT set_id FROM Question_Sets WHERE parent_collection_id = :collectionId)")
+    suspend fun deleteSetResourceCrossRefsForCollection(collectionId: String)
+
+    @Query("UPDATE Question_Sets SET priority_list = :subcollectionContext WHERE set_id = :setId")
+    suspend fun updateQuestionSetContext(setId: String, subcollectionContext: String)
+
+    @Query("SELECT COUNT(*) FROM SetResourceCrossRef WHERE set_id IN (SELECT set_id FROM Question_Sets WHERE parent_collection_id = :collectionId)")
+    fun getLinkedResourceCountForCollection(collectionId: String): kotlinx.coroutines.flow.Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM SetResourceCrossRef WHERE set_id = :setId")
+    suspend fun getLinkedResourceCountForSet(setId: String): Int
+
+    @Query("UPDATE Question_Sets SET priority_list = null WHERE parent_collection_id = :collectionId")
+    suspend fun clearSubcollectionContextsForCollection(collectionId: String)
 }

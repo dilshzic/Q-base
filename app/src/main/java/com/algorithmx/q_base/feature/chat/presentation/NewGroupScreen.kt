@@ -82,6 +82,31 @@ fun NewGroupScreen(
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
 
+            if (isOffline) {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudOff,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "Offline Mode: Cannot create group.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+
             AnimatedContent(
                 targetState = step,
                 transitionSpec = {
@@ -114,30 +139,6 @@ fun NewGroupScreen(
                                 .padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            if (isOffline) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.errorContainer,
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.CloudOff,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onErrorContainer
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Text(
-                                            text = "Offline Mode: Cannot create group.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onErrorContainer
-                                        )
-                                    }
-                                }
-                            }
                             Surface(
                                 modifier = Modifier.size(80.dp),
                                 shape = CircleShape,
@@ -182,7 +183,7 @@ fun NewGroupScreen(
                                     )
                                 },
                                 modifier = Modifier.fillMaxWidth().height(56.dp),
-                                enabled = groupName.isNotBlank() && !isOffline,
+                                enabled = groupName.isNotBlank() && selectedParticipants.isNotEmpty() && !isOffline,
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Icon(Icons.Rounded.Check, contentDescription = null)

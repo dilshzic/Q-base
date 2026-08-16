@@ -31,12 +31,14 @@ fun OptionsList(
     options: List<QuestionOption>,
     selectedAnswers: List<String>,
     onOptionToggled: (String) -> Unit,
-    isAnswerRevealed: Boolean,
+    isAnswerRevealed: Boolean = false,
     correctAnswers: List<String>,
-    explanation: String?,
-    references: String?,
-    onCheckAnswer: (() -> Unit)?
+    explanation: String? = null,
+    linkedResources: List<com.algorithmx.q_base.data.collections.MergedResourceWithSections> = emptyList(),
+    referencesContent: (@Composable () -> Unit)? = null,
+    onCheckAnswer: (() -> Unit)? = null
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val isDarkMode = isSystemInDarkTheme()
     val type = question.questionType?.trim()?.uppercase()
     val isSBA = type == "SBA"
@@ -49,44 +51,32 @@ fun OptionsList(
             enter = expandVertically(animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)) + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
-                ),
-                shape = MaterialTheme.shapes.extraLarge, // Expressive M3 Shape
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text(
-                        text = "General Explanation",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    MarkdownText(
-                        markdown = explanation ?: "No general explanation available.",
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                    
-                    if (!references.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(16.dp))
+            Column {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+                    ),
+                    shape = MaterialTheme.shapes.extraLarge, // Expressive M3 Shape
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
                         Text(
-                            text = "References",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "General Explanation",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
                         )
-                        Text(
-                            text = references,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                        Spacer(modifier = Modifier.height(8.dp))
+                        MarkdownText(
+                            markdown = explanation ?: "No general explanation available.",
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
                         )
                     }
                 }
+                referencesContent?.invoke()
             }
         }
 
@@ -188,7 +178,7 @@ fun OptionsList(
                 label = "scale"
             )
 
-            Column(modifier = Modifier.padding(vertical = 6.dp)) {
+            Column(modifier = Modifier.padding(vertical = 2.dp)) {
                 Surface(
                     onClick = { if (!isAnswerRevealed && !isMTF) onOptionToggled(letter) },
                     shape = MaterialTheme.shapes.large, // Expressive Radius
@@ -323,11 +313,58 @@ fun OptionsList(
                                 tint = MaterialTheme.colorScheme.secondary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            MarkdownText(
-                                markdown = if (!option.optionExplanation.isNullOrBlank()) option.optionExplanation else "No specific explanation for this option.",
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic)
-                            )
+                            
+                            val rawExplanation = option.optionExplanation ?: ""
+                            val refRegex = Regex("\\[REF:(\\d+),PAGE:(\\d+)\\]")
+                            val match = refRegex.find(rawExplanation)
+                            val cleanExplanation = if (match != null) {
+                                rawExplanation.replace(match.value, "").trim()
+                            } else {
+                                rawExplanation
+                            }
+                            
+                            Column(modifier = Modifier.weight(1f)) {
+                                MarkdownText(
+                                    markdown = if (cleanExplanation.isNotBlank()) cleanExplanation else "No specific explanation for this option.",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic)
+                                )
+                                
+                                if (match != null) {
+                                    val docIdx = match.groupValues[1].toIntOrNull()
+                                    val pageIdx = match.groupValues[2].toIntOrNull()
+                                    if (docIdx != null && pageIdx != null && docIdx >= 0 && docIdx < linkedResources.size) {
+                                        // val resource = linkedResources[docIdx].resource
+                                        // Spacer(modifier = Modifier.height(4.dp))
+                                        // TextButton(
+                                        //     onClick = {
+                                        //         try {
+                                        //             val intent = android.content.Intent(context, com.algorithmx.q_base.feature.explore.presentation.PdfViewerActivity::class.java).apply {
+                                        //                 putExtra("pdf_uri", resource.uri)
+                                        //                 putExtra("pdf_name", resource.name)
+                                        //                 putExtra("pdf_id", resource.id)
+                                        //                 putExtra("pdf_start_page", pageIdx)
+                                        //             }
+                                        //             context.startActivity(intent)
+                                        //         } catch (e: Exception) {
+                                        //             android.util.Log.e("OptionsList", "Failed to launch PDF viewer", e)
+                                        //         }
+                                        //     },
+                                        //     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                        // ) {
+                                        //     Icon(
+                                        //         imageVector = Icons.Rounded.MenuBook,
+                                        //         contentDescription = null,
+                                        //         modifier = Modifier.size(14.dp)
+                                        //     )
+                                        //     Spacer(modifier = Modifier.width(4.dp))
+                                        //     Text(
+                                        //         text = "Read Reference (Doc ${docIdx + 1}, Pg ${pageIdx + 1})",
+                                        //         style = MaterialTheme.typography.labelSmall
+                                        //     )
+                                        // }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -362,7 +399,7 @@ fun OptionsListPreview() {
             isAnswerRevealed = true,
             correctAnswers = listOf("A"),
             explanation = "Mars appears red because its surface is covered with **iron oxide**, commonly known as rust.",
-            references = "General Science Textbook",
+            referencesContent = {},
             onCheckAnswer = {}
         )
     }

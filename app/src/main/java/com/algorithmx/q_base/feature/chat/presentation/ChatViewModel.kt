@@ -351,6 +351,7 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 syncRepository.requestCollectionAccess(chatId, collectionId)
+                sendMessage(chatId, "requested access to a shared collection", type = "ADMIN_ALERT")
                 _actionFeedback.emit("Access request sent to group admins")
             } catch (e: IllegalStateException) {
                 _actionFeedback.emit(e.message ?: "Request failed")

@@ -1,0 +1,13 @@
+--- app/src/main/java/com/algorithmx/q_base/core/designsystem/components/question/DeepThinkSectionViewModel.kt
++++ app/src/main/java/com/algorithmx/q_base/core/designsystem/components/question/DeepThinkSectionViewModel.kt
+@@ -82,6 +82,7 @@
+                 }
+             } catch (e: Exception) {
+                 _error.value = "Error: " + e.message
++                android.util.Log.e("DeepThinkSection", "Deep Think failed", e)
+             } finally {
+                 _isLoading.value = false
++                android.util.Log.d("DeepThinkSection", "runDeepThink finished. isLoading=false, error=${_error.value}")
+             }
+         }
+     }

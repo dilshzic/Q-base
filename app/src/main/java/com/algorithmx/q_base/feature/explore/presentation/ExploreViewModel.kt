@@ -138,8 +138,11 @@ class ExploreViewModel @Inject constructor(
         }
     }
 
+    private var questionsJob: kotlinx.coroutines.Job? = null
+
     fun loadQuestionsByStudyCollection(collectionId: String) {
-        viewModelScope.launch {
+        questionsJob?.cancel()
+        questionsJob = viewModelScope.launch {
             repository.getStudyCollectionById(collectionId).collect { collection ->
                 collection?.let {
                     val isEditable = checkIsEditable(it)
@@ -170,7 +173,8 @@ class ExploreViewModel @Inject constructor(
     }
 
     fun loadQuestionsBySet(setId: String) {
-        viewModelScope.launch {
+        questionsJob?.cancel()
+        questionsJob = viewModelScope.launch {
             repository.getQuestionsBySet(setId).collect { questions ->
                 val collectionName = questions.firstOrNull()?.collection
                 val collection = collectionName?.let { repository.getStudyCollectionByNameOnce(it) }
@@ -318,11 +322,10 @@ class ExploreViewModel @Inject constructor(
         }
     }
 
-    fun loadQuestionDetails(index: Int) {
+    fun reloadQuestionDetails(index: Int) {
         val states = _questionStates.value
         if (index !in states.indices) return
         val state = states[index]
-        if (state.options.isNotEmpty()) return
 
         viewModelScope.launch {
             val options = repository.getOptionsForQuestion(state.question.questionId).first()
@@ -334,6 +337,15 @@ class ExploreViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun loadQuestionDetails(index: Int) {
+        val states = _questionStates.value
+        if (index !in states.indices) return
+        val state = states[index]
+        if (state.options.isNotEmpty()) return
+
+        reloadQuestionDetails(index)
     }
 
     fun selectOption(index: Int, optionLetter: String) {

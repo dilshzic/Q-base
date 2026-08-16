@@ -327,9 +327,8 @@ class ActiveSessionViewModel @Inject constructor(
         viewModelScope.launch {
             val answerToSave = currentAnswer?.copy(generalExplanation = aiExp) ?: Answer(
                 questionId = question.questionId,
-                correctAnswerString = "A",
-                generalExplanation = aiExp,
-                references = ""
+                correctAnswerString = null,
+                generalExplanation = null
             )
             repository.saveAnswer(answerToSave)
             _currentAnswer.value = answerToSave

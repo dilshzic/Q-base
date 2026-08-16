@@ -213,7 +213,7 @@ fun ReviewView(
 
         Spacer(Modifier.weight(1f))
 
-        // 5. Proceed Button (Edit Collection Screen)
+        // 5. Proceed Button (View Collection Screen)
         Button(
             onClick = onFinished, 
             modifier = Modifier
@@ -223,9 +223,9 @@ fun ReviewView(
             enabled = collectionName.isNotBlank(),
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
         ) {
-            Icon(Icons.Rounded.EditNote, contentDescription = null, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(22.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Proceed to Edit Collection", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Text("View Collection", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         }
     }
 }

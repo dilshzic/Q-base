@@ -117,8 +117,7 @@ suspend fun CollectionSyncRepository.applyCollectionMicroUpdate(payload: String)
                     val answer = Answer(
                         questionId = qId,
                         correctAnswerString = ansObj.getString("correctAnswerString"),
-                        generalExplanation = ansObj.optString("generalExplanation", ""),
-                        references = ansObj.optString("references", "")
+                        generalExplanation = ansObj.optString("generalExplanation", "")
                     )
                     questionDao.insertAnswer(answer)
                 }
@@ -241,13 +240,11 @@ suspend fun CollectionSyncRepository.applyCollectionPatch(jsonString: String) {
                 }
 
                 val correctAns = data.getString("correctAnswer")
-                val explanation = data.optString("explanation", "")
-                val references = data.optString("references", "")
+                val explanation = data.optString("generalExplanation", data.optString("explanation", ""))
                 questionDao.insertAnswer(Answer(
                     questionId = qId,
                     correctAnswerString = correctAns,
-                    generalExplanation = explanation,
-                    references = references
+                    generalExplanation = explanation
                 ))
                 
                 val setId = data.optString("setId", "")

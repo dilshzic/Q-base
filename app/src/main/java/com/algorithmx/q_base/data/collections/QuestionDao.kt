@@ -8,6 +8,9 @@ interface QuestionDao {
     @Query("SELECT * FROM Questions WHERE master_category = :collection")
     fun getQuestionsByStudyCollection(collection: String): Flow<List<Question>>
 
+    @Query("SELECT * FROM Questions WHERE master_category = :collection")
+    suspend fun getQuestionsByStudyCollectionOnce(collection: String): List<Question>
+
     @Query("SELECT * FROM Questions WHERE category = :category")
     fun getQuestionsByCategory(category: String): Flow<List<Question>>
 
@@ -123,4 +126,62 @@ interface QuestionDao {
 
     @Query("DELETE FROM Set_Questions_CrossRef")
     suspend fun deleteAllCrossRefs()
+
+    @Query("""
+        SELECT r.*, qx.linked_sections, 'QUESTION' as source_level
+        FROM CollectionResources r
+        INNER JOIN QuestionResourceCrossRef qx ON r.id = qx.resource_id
+        WHERE qx.question_id = :questionId
+
+        UNION ALL
+
+        SELECT r.*, sx.linked_sections, 'SET' as source_level
+        FROM CollectionResources r
+        INNER JOIN SetResourceCrossRef sx ON r.id = sx.resource_id
+        INNER JOIN Set_Questions_CrossRef sqx ON sx.set_id = sqx.set_id
+        WHERE sqx.question_id = :questionId
+
+        UNION ALL
+
+        SELECT r.*, NULL as linked_sections, 'COLLECTION' as source_level
+        FROM CollectionResources r
+        INNER JOIN Questions q ON r.collection_id = q.master_category
+        WHERE q.question_id = :questionId
+    """)
+    fun getResourcesForQuestion(questionId: String): Flow<List<ResourceWithSections>>
+
+    @Query("""
+        SELECT r.*, qx.linked_sections, 'QUESTION' as source_level
+        FROM CollectionResources r
+        INNER JOIN QuestionResourceCrossRef qx ON r.id = qx.resource_id
+        WHERE qx.question_id = :questionId
+
+        UNION ALL
+
+        SELECT r.*, sx.linked_sections, 'SET' as source_level
+        FROM CollectionResources r
+        INNER JOIN SetResourceCrossRef sx ON r.id = sx.resource_id
+        INNER JOIN Set_Questions_CrossRef sqx ON sx.set_id = sqx.set_id
+        WHERE sqx.question_id = :questionId
+
+        UNION ALL
+
+        SELECT r.*, NULL as linked_sections, 'COLLECTION' as source_level
+        FROM CollectionResources r
+        INNER JOIN Questions q ON r.collection_id = q.master_category
+        WHERE q.question_id = :questionId
+    """)
+    suspend fun getResourcesForQuestionOnce(questionId: String): List<ResourceWithSections>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertQuestionResourceCrossRef(crossRef: QuestionResourceCrossRef)
+
+    @Query("DELETE FROM QuestionResourceCrossRef WHERE question_id = :questionId AND resource_id = :resourceId")
+    suspend fun deleteQuestionResourceCrossRef(questionId: String, resourceId: String)
+    
+    @Query("DELETE FROM QuestionResourceCrossRef WHERE question_id = :questionId")
+    suspend fun deleteQuestionResourceCrossRefsForQuestion(questionId: String)
+
+    @Query("DELETE FROM QuestionResourceCrossRef WHERE question_id IN (SELECT question_id FROM Set_Questions_CrossRef WHERE set_id IN (SELECT set_id FROM Question_Sets WHERE parent_collection_id = :collectionId))")
+    suspend fun deleteQuestionResourceCrossRefsForCollection(collectionId: String)
 }
