@@ -44,8 +44,7 @@ class CollectionResourceLinkerWorker @AssistedInject constructor(
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
                 NOTIFICATION_ID, 
-                createNotification("Starting resource linker..."),
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                createNotification("Starting resource linker...")
             )
         } else {
             ForegroundInfo(NOTIFICATION_ID, createNotification("Starting resource linker..."))
@@ -76,13 +75,13 @@ class CollectionResourceLinkerWorker @AssistedInject constructor(
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
                 NOTIFICATION_ID, 
-                createNotification(text), 
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                createNotification(text)
             )
         } else {
             ForegroundInfo(NOTIFICATION_ID, createNotification(text))
         }
-        setForeground(info)
+        // SHELVED FOR V1.0: Advanced Resource Linking
+        // setForeground(info)
         setProgress(androidx.work.workDataOf("progress_msg" to text))
     }
 

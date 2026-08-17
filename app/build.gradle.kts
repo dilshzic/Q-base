@@ -17,6 +17,9 @@ if (localPropertiesFile.exists()) {
 val appwriteProjectId = localProperties.getProperty("APPWRITE_PROJECT_ID") ?: ""
 val appwriteDatabaseId = localProperties.getProperty("APPWRITE_DATABASE_ID") ?: "qbase_db"
 val appwriteBucketId = localProperties.getProperty("APPWRITE_BUCKET_ID") ?: ""
+val propKeystorePassword = localProperties.getProperty("KEYSTORE_PASSWORD") ?: ""
+val propKeyAlias = localProperties.getProperty("KEY_ALIAS") ?: ""
+val propKeyPassword = localProperties.getProperty("KEY_PASSWORD") ?: ""
 
 android {
     namespace = "com.algorithmx.q_base"
@@ -26,8 +29,8 @@ android {
         applicationId = "com.algorithmx.q_base"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 4
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -36,14 +39,27 @@ android {
         buildConfigField("String", "APPWRITE_BUCKET_ID", "\"$appwriteBucketId\"")
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("release-keystore.jks")
+            storePassword = propKeystorePassword
+            keyAlias = propKeyAlias
+            keyPassword = propKeyPassword
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            ndk {
+                debugSymbolLevel = "FULL"
+            }
         }
     }
     compileOptions {
