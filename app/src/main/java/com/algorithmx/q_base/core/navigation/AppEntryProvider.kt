@@ -124,6 +124,14 @@ fun rememberAppEntryProvider(navigator: Navigator) = remember(navigator) {
             ExploreSetWrapper(key, navigator)
         }
 
+        entry<Screen.CategoryMasterAgentView> { key ->
+            com.algorithmx.q_base.feature.category_agent.presentation.CategoryMasterAgentScreen(
+                setId = key.setId,
+                categoryName = key.categoryName,
+                onNavigateBack = { navigator.goBack() }
+            )
+        }
+
         entry<Screen.Sessions> {
             SessionsWrapper(navigator)
         }

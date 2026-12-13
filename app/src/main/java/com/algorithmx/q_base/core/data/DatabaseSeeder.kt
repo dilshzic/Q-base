@@ -106,9 +106,15 @@ class DatabaseSeeder @Inject constructor(
 
                     // Seed Options
                     val optionsQuery = """
-                        SELECT qo.question_id, qo.option_letter, qo.option_text, oe.specific_explanation 
+                        SELECT qo.question_id, qo.option_letter, qo.option_text, MAX(oe.specific_explanation) as specific_explanation
                         FROM Question_Options qo 
-                        LEFT JOIN Option_Explanations oe ON qo.question_id = oe.question_id AND qo.option_letter = oe.option_letter
+                        LEFT JOIN Option_Explanations oe ON qo.question_id = oe.question_id 
+                        AND (
+                            trim(upper(oe.option_letter)) = trim(upper(qo.option_letter)) OR
+                            trim(upper(oe.option_letter)) LIKE trim(upper(qo.option_letter)) || '.%' OR
+                            trim(upper(oe.option_letter)) LIKE '% ' || trim(upper(qo.option_letter)) || '. %'
+                        )
+                        GROUP BY qo.question_id, qo.option_letter, qo.option_text
                     """.trimIndent()
 
                     sqliteDb.rawQuery(optionsQuery, null).use { cursor ->
@@ -143,6 +149,7 @@ class DatabaseSeeder @Inject constructor(
                         val idIdx = cursor.getColumnIndexOrThrow("question_id")
                         val ansIdx = cursor.getColumnIndexOrThrow("correct_answer_string")
                         val genIdx = cursor.getColumnIndexOrThrow("general_explanation")
+                        val refIdx = cursor.getColumnIndex("reference")
 
                         val batch = mutableListOf<Answer>()
                         while (cursor.moveToNext()) {
@@ -165,10 +172,22 @@ class DatabaseSeeder @Inject constructor(
                                 }
                             }
 
+                            var explanation = cursor.getString(genIdx)
+                            if (refIdx != -1) {
+                                val reference = getColumnString(cursor, refIdx)
+                                if (!reference.isNullOrBlank()) {
+                                    explanation = if (explanation.isNullOrBlank()) {
+                                        "**References:**\n$reference"
+                                    } else {
+                                        "$explanation\n\n**References:**\n$reference"
+                                    }
+                                }
+                            }
+
                             batch.add(Answer(
                                 questionId = qId,
                                 correctAnswerString = ansStr,
-                                generalExplanation = cursor.getString(genIdx)
+                                generalExplanation = explanation
                             ))
                             if (batch.size >= batchSize) {
                                 questionDao.insertAnswers(batch)

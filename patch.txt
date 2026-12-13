@@ -1,13 +1,38 @@
---- app/src/main/java/com/algorithmx/q_base/core/designsystem/components/question/DeepThinkSectionViewModel.kt
-+++ app/src/main/java/com/algorithmx/q_base/core/designsystem/components/question/DeepThinkSectionViewModel.kt
-@@ -82,6 +82,7 @@
-                 }
-             } catch (e: Exception) {
-                 _error.value = "Error: " + e.message
-+                android.util.Log.e("DeepThinkSection", "Deep Think failed", e)
-             } finally {
-                 _isLoading.value = false
-+                android.util.Log.d("DeepThinkSection", "runDeepThink finished. isLoading=false, error=${_error.value}")
-             }
-         }
-     }
+    ExploreQuestionPagerScreen(
+        collectionName = sets.find { it.setId == key.setId }?.title ?: "Questions",
+        questionStates = questionStates,
+        collections = sets,
+        sessions = sessions,
+        onOptionSelected = { index, option -> viewModel.selectOption(index, option) },
+        onCheckAnswer = { index -> viewModel.revealAnswer(index) },
+        onPinToggled = { index -> viewModel.togglePin(index) },
+        onAddToCollection = { index, setId -> viewModel.addQuestionToSet(index, setId) },
+        onAddToSession = { index, sessionId -> viewModel.addQuestionToSession(index, sessionId) },
+        onReportSubmitted = { index, explanation -> viewModel.reportProblem(index, explanation) },
+        onPageChanged = { index ->
+            viewModel.loadQuestionDetails(index)
+            viewModel.loadQuestionDetails(index + 1)
+        },
+        onAskAi = { index, context -> viewModel.askAi(index, context) },
+        onSaveAiAsOfficial = { index -> viewModel.saveAiResponseAsOfficial(index) },
+        onClearAiResponse = { index -> viewModel.clearAiResponse(index) },
+        onDeleteQuestion = { index -> viewModel.deleteQuestion(index) },
+        onReloadQuestionDetails = { index -> viewModel.loadQuestionDetails(index) },
+        onEditQuestion = { index ->
+            val questionId = questionStates.getOrNull(index)?.question?.questionId
+            if (questionId != null) {
+                navigator.navigate(Screen.QuestionEditor(questionId = questionId, setId = key.setId))
+            }
+        },
+        onNavigateToAgent = {
+            navigator.navigate(Screen.CategoryMasterAgentView(
+                setId = key.setId,
+                categoryName = sets.find { it.setId == key.setId }?.title ?: "Category Agent"
+            ))
+        },
+        onProfileClick = { navigator.navigate(Screen.Profile) },
+        onBack = { navigator.goBack() },
+        currentUser = currentUser,
+        viewModel = viewModel
+    )
+}

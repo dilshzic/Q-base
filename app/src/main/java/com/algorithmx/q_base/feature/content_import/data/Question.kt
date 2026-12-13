@@ -36,5 +36,11 @@ data class Question(
     val stem: String,
 
     @ColumnInfo(name = "is_pinned")
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    
+    @ColumnInfo(name = "bookReference")
+    val bookReference: String? = null,
+    
+    @ColumnInfo(name = "similarQuestionIds")
+    val similarQuestionIds: String? = null
 )

@@ -28,6 +28,7 @@ sealed class Screen : NavKey {
     ) : Screen()
     @Serializable data class ExplorePager(val collectionId: String) : Screen()
     @Serializable data object Collections : Screen() // Redundant with Explore but kept for deep links
+    @Serializable data class CategoryMasterAgentView(val setId: String, val categoryName: String) : Screen()
     
     // --- Content Creation & Import ---
     @Serializable data object CreateNewCollection : Screen()

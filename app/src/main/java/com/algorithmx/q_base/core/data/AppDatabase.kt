@@ -30,9 +30,11 @@ import com.algorithmx.q_base.feature.sessions.data.*
         CollectionResource::class,
         AgentExecutionLogEntity::class,
         QuestionResourceCrossRef::class,
-        SetResourceCrossRef::class
+        SetResourceCrossRef::class,
+        QuestionSetGuide::class,
+        ExtractedFact::class
     ],
-    version = 37,
+    version = 38,
     exportSchema = false
 )
 @TypeConverters(com.algorithmx.q_base.core.data.util.TypeConverters::class)
@@ -111,6 +113,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_37_38 = object : androidx.room.migration.Migration(37, 38) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `Question_Set_Guides` (`guide_id` TEXT NOT NULL, `set_id` TEXT NOT NULL, `guide_content` TEXT NOT NULL, `generated_timestamp` INTEGER NOT NULL, PRIMARY KEY(`guide_id`), FOREIGN KEY(`set_id`) REFERENCES `Question_Sets`(`set_id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_Question_Set_Guides_set_id` ON `Question_Set_Guides` (`set_id`)")
+                
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `Extracted_Facts` (`fact_id` TEXT NOT NULL, `set_id` TEXT NOT NULL, `fact_content` TEXT NOT NULL, `source_references` TEXT, `extracted_timestamp` INTEGER NOT NULL, PRIMARY KEY(`fact_id`), FOREIGN KEY(`set_id`) REFERENCES `Question_Sets`(`set_id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_Extracted_Facts_set_id` ON `Extracted_Facts` (`set_id`)")
+                
+                db.execSQL("ALTER TABLE `Questions` ADD COLUMN `bookReference` TEXT")
+                db.execSQL("ALTER TABLE `Questions` ADD COLUMN `similarQuestionIds` TEXT")
+            }
+        }
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -120,7 +138,7 @@ abstract class AppDatabase : RoomDatabase() {
                         AppDatabase::class.java,
                         "Qbase.db"
                     )
-                    .addMigrations(MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37)
+                    .addMigrations(MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     INSTANCE = instance

@@ -184,4 +184,17 @@ interface QuestionDao {
 
     @Query("DELETE FROM QuestionResourceCrossRef WHERE question_id IN (SELECT question_id FROM Set_Questions_CrossRef WHERE set_id IN (SELECT set_id FROM Question_Sets WHERE parent_collection_id = :collectionId))")
     suspend fun deleteQuestionResourceCrossRefsForCollection(collectionId: String)
+
+    // New AI Guide and Facts methods
+    @Query("SELECT * FROM Question_Set_Guides WHERE set_id = :setId ORDER BY generated_timestamp DESC LIMIT 1")
+    fun getGuideForSet(setId: String): Flow<QuestionSetGuide?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGuide(guide: QuestionSetGuide)
+    
+    @Query("SELECT * FROM Extracted_Facts WHERE set_id = :setId")
+    fun getFactsForSet(setId: String): Flow<List<ExtractedFact>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFacts(facts: List<ExtractedFact>)
 }

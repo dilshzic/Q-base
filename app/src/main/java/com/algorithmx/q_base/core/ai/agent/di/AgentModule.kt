@@ -3,16 +3,7 @@ package com.algorithmx.q_base.core.ai.agent.di
 import android.content.Context
 import com.algorithmx.q_base.core.ai.agent.AgentRegistry
 import com.algorithmx.q_base.core.ai.agent.AgentSessionManager
-import com.algorithmx.q_base.core.ai.agent.implementations.BackgroundSchedulerAgent
-import com.algorithmx.q_base.core.ai.agent.implementations.GeneralAssistantAgent
-import com.algorithmx.q_base.core.ai.agent.implementations.HintAgent
-import com.algorithmx.q_base.core.ai.agent.implementations.DeepThinkAgent
-import com.algorithmx.q_base.core.ai.agent.implementations.ResourceAgent
-import com.algorithmx.q_base.core.ai.agent.implementations.ResourceReaderAgent
-import com.algorithmx.q_base.core.ai.agent.implementations.QuestionMasterAgent
-import com.algorithmx.q_base.core.ai.agent.implementations.HighReasoningAgent
-import com.algorithmx.q_base.core.ai.agent.implementations.FinalAnswerAgent
-import com.algorithmx.q_base.core.ai.agent.implementations.AnswerUpdaterAgent
+import com.algorithmx.q_base.core.ai.agent.implementations.*
 import com.algorithmx.q_base.core.ai.brain.AiBrainManager
 import dagger.Module
 import dagger.Provides
@@ -54,6 +45,62 @@ object AgentModule {
 
     @Provides
     @Singleton
+    fun provideQuestionCrossCheckSubagent(
+        brainManager: AiBrainManager,
+        sessionManager: AgentSessionManager
+    ): QuestionCrossCheckSubagent {
+        return QuestionCrossCheckSubagent(brainManager, sessionManager)
+    }
+
+    @Provides
+    @Singleton
+    fun provideBookReferenceSubagent(
+        brainManager: AiBrainManager,
+        sessionManager: AgentSessionManager
+    ): BookReferenceSubagent {
+        return BookReferenceSubagent(brainManager, sessionManager)
+    }
+
+    @Provides
+    @Singleton
+    fun provideFactExtractionSubagent(
+        brainManager: AiBrainManager,
+        sessionManager: AgentSessionManager
+    ): FactExtractionSubagent {
+        return FactExtractionSubagent(brainManager, sessionManager)
+    }
+
+    @Provides
+    @Singleton
+    fun provideAnswerFindingSubagent(
+        brainManager: AiBrainManager,
+        sessionManager: AgentSessionManager
+    ): AnswerFindingSubagent {
+        return AnswerFindingSubagent(brainManager, sessionManager)
+    }
+
+    @Provides
+    @Singleton
+    fun provideCategoryMasterAgent(
+        brainManager: AiBrainManager,
+        sessionManager: AgentSessionManager,
+        crossCheckSubagent: QuestionCrossCheckSubagent,
+        bookReferenceSubagent: BookReferenceSubagent,
+        factExtractionSubagent: FactExtractionSubagent,
+        answerFindingSubagent: AnswerFindingSubagent
+    ): CategoryMasterAgent {
+        return CategoryMasterAgent(
+            brainManager, 
+            sessionManager, 
+            crossCheckSubagent, 
+            bookReferenceSubagent, 
+            factExtractionSubagent, 
+            answerFindingSubagent
+        )
+    }
+
+    @Provides
+    @Singleton
     fun provideAgentRegistry(
         brainManager: AiBrainManager,
         sessionManager: AgentSessionManager,
@@ -64,7 +111,8 @@ object AgentModule {
         questionMasterAgent: QuestionMasterAgent,
         highReasoningAgent: HighReasoningAgent,
         finalAnswerAgent: FinalAnswerAgent,
-        answerUpdaterAgent: AnswerUpdaterAgent
+        answerUpdaterAgent: AnswerUpdaterAgent,
+        categoryMasterAgent: CategoryMasterAgent
     ): AgentRegistry {
         val registry = AgentRegistry()
         
@@ -79,6 +127,7 @@ object AgentModule {
         registry.registerAgent(finalAnswerAgent)
         registry.registerAgent(answerUpdaterAgent)
         registry.registerAgent(questionMasterAgent)
+        registry.registerAgent(categoryMasterAgent)
         
         return registry
     }

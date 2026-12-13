@@ -64,6 +64,7 @@ fun ExploreQuestionPagerScreen(
     onDeleteQuestion: (Int) -> Unit,
     onReloadQuestionDetails: (Int) -> Unit = {},
     onEditQuestion: (Int) -> Unit = {},
+    onNavigateToAgent: () -> Unit = {},
     onProfileClick: () -> Unit,
     onBack: () -> Unit,
     currentUser: UserEntity? = null,
@@ -120,6 +121,11 @@ fun ExploreQuestionPagerScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onNavigateToAgent) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = "Agent")
                     }
                 }
             )

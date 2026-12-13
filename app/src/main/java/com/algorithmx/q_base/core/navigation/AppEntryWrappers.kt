@@ -213,6 +213,14 @@ fun ExploreSetWrapper(key: Screen.ExploreSet, navigator: Navigator) {
                 navigator.navigate(Screen.QuestionEditor(questionId = questionId, setId = key.setId))
             }
         },
+        onNavigateToAgent = {
+            navigator.navigate(
+                Screen.CategoryMasterAgentView(
+                    setId = key.setId,
+                    categoryName = sets.find { it.setId == key.setId }?.title ?: "Category Agent"
+                )
+            )
+        },
         onProfileClick = { navigator.navigate(Screen.Profile) },
         onBack = { navigator.goBack() },
         currentUser = currentUser,

@@ -226,7 +226,7 @@ class MainActivity : FragmentActivity() {
 
         lifecycleScope.launch {
             // SHELVED: Halt database seeding from assets
-            // databaseSeeder.seedDatabaseIfNeeded()
+            databaseSeeder.seedDatabaseIfNeeded()
             isSeeded.value = true
         }
 
